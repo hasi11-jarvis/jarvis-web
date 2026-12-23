@@ -1,0 +1,384 @@
+<!doctype html>
+<html lang="de"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="icon" type="image/svg+xml" href="./jarvis-icon.svg">
+<link rel="apple-touch-icon" sizes="180x180" href="./jarvis-icon-180.png?v=2">
+<title>Jarvis</title>
+<style>
+body{margin:0;background:#04121a;color:#d8f4ff;font:16px system-ui;height:100vh;overflow:hidden}
+button,input{font:inherit;color:inherit;background:#0a222e;border:1px solid #46e0d0;border-radius:10px;padding:10px}
+.f{position:fixed;width:270px;background:#061a24ee;border:1px solid #3a8fe0;border-radius:4px 18px;box-shadow:0 0 18px #3a8fe055;display:none}
+.f h2{margin:0;padding:8px 12px;font-size:15px;letter-spacing:.2em;display:flex;justify-content:space-between;touch-action:none;border-bottom:1px solid #3a8fe066}
+.f>div{padding:8px;max-height:45vh;overflow:auto}
+canvas,iframe{width:100%;border:0;display:block}
+#unten{position:fixed;left:0;right:0;bottom:0;padding:8px 8px calc(8px + env(safe-area-inset-bottom));background:#04121a;display:flex;flex-wrap:wrap;gap:6px;justify-content:center;z-index:999}
+#log{width:100%;max-height:18vh;overflow:auto;text-align:center;color:#ffc477}
+#log a{color:#46e0d0}
+#txt{flex:1;min-width:0}
+video{position:fixed;left:-10000px;top:-10000px;width:1px;height:1px;transform:none;opacity:0;display:none;z-index:-1;pointer-events:none}
+#punkt{position:fixed;width:22px;height:22px;margin:-11px;border:2px solid #ffc477;border-radius:50%;display:none;z-index:1000;pointer-events:none}
+#unten{transition:opacity .2s,transform .2s}
+body.leiste-aus #unten{display:none}
+body{background:radial-gradient(circle at 50% 35%,#0b3044,#02090e 70%)}
+body::before{content:"";position:fixed;inset:0;pointer-events:none;background-image:linear-gradient(#46e0d012 1px,transparent 1px),linear-gradient(90deg,#46e0d012 1px,transparent 1px);background-size:32px 32px}
+.f{background:linear-gradient(160deg,#0a2a3be6,#031018f2);border-color:#46e0d088;border-radius:2px;clip-path:polygon(14px 0,100% 0,100% calc(100% - 14px),calc(100% - 14px) 100%,0 100%,0 14px)}
+.f h2{color:#9ff6ee;text-shadow:0 0 10px #46e0d0;font-weight:300;background:repeating-linear-gradient(135deg,#46e0d018 0 2px,transparent 2px 7px)}
+#jarvis{
+  width:min(340px,92vw);
+  left:50%!important;
+  top:calc(50% - min(46vw,170px))!important;
+  transform:translateX(-50%);
+  overflow:visible;
+  background:transparent;
+  border:0;
+  clip-path:none;
+  box-shadow:none;
+}
+#jarvis h2{display:none}
+#jarvis>div{padding:0;max-height:none;overflow:visible}
+#jarvis canvas{cursor:pointer;touch-action:manipulation}
+#jarvis::after{
+  content:"TIPPE AUF DEN ORB · SPRECHEN";
+  position:absolute;
+  top:calc(100% + 12px);
+  left:0;
+  width:100%;
+  color:#77dce8;
+  font:10px/1.4 ui-monospace,SFMono-Regular,Menlo,monospace;
+  letter-spacing:.16em;
+  text-align:center;
+  text-shadow:0 0 10px #46e0d055;
+  pointer-events:none;
+}
+body.orb-listening #jarvis canvas{
+  animation:orb-pulse .9s ease-in-out infinite alternate;
+}
+@keyframes orb-pulse{
+  from{filter:drop-shadow(0 0 2px #46e0d066)}
+  to{filter:drop-shadow(0 0 18px #46e0d0cc)}
+}
+.f h2 span{
+  box-sizing:border-box;
+  display:grid;
+  place-items:center;
+  flex:0 0 48px;
+  width:48px;
+  height:48px;
+  align-self:center;
+  border:1px solid #46e0d088;
+  border-radius:50%;
+  background:#0a222ecc;
+  color:#9ff6ee;
+  font-size:26px;
+  line-height:1;
+  cursor:pointer;
+  touch-action:manipulation;
+  box-shadow:0 0 12px #46e0d033,inset 0 0 8px #46e0d01f;
+}
+.f h2 span:hover,.f h2 span:focus-visible{
+  border-color:#9ff6ee;
+  background:#46e0d022;
+  box-shadow:0 0 18px #46e0d077;
+  outline:none;
+}
+button,input{border-radius:3px;box-shadow:inset 0 0 10px #46e0d033}
+button:active{background:#46e0d0;color:#02090e}
+#unten{background:#02090eee;border-top:1px solid #46e0d066;box-shadow:0 -6px 24px #46e0d022}
+#log{color:#9ff6ee;text-shadow:0 0 8px #46e0d088}
+#unten{
+  position:fixed;
+  gap:6px;
+  padding:8px 10px calc(8px + env(safe-area-inset-bottom));
+  background:
+    linear-gradient(180deg,rgba(8,38,53,.98),rgba(2,10,18,.99)),
+    repeating-linear-gradient(90deg,transparent 0 24px,rgba(70,224,208,.08) 24px 25px);
+  border-top:1px solid #46e0d0;
+  box-shadow:0 -8px 32px #000b,0 -2px 24px #46e0d044;
+  backdrop-filter:blur(16px);
+  -webkit-backdrop-filter:blur(16px);
+}
+#unten::before{
+  content:"";
+  position:absolute;
+  top:-1px;
+  left:calc(50% - 48px);
+  width:96px;height:2px;
+  background:#c5fffa;
+  box-shadow:0 0 14px 3px #46e0d0aa;
+  pointer-events:none;
+}
+#log{
+  box-sizing:border-box;
+  padding:6px 10px;
+  border:1px solid #46e0d033;
+  background:linear-gradient(90deg,#46e0d00d,transparent 70%);
+  font:12px/1.4 ui-monospace,SFMono-Regular,Menlo,monospace;
+  letter-spacing:.025em;
+}
+#log::before{
+  content:"";
+  display:inline-block;
+  width:7px;
+  height:7px;
+  margin:0 8px 1px 0;
+  border-radius:50%;
+  background:#46e0d0;
+  box-shadow:0 0 8px #46e0d0;
+}
+#unten button{
+  min-height:32px;
+  padding:5px 9px;
+  border:1px solid #53e9df99;
+  border-radius:2px;
+  clip-path:polygon(5px 0,100% 0,100% calc(100% - 5px),calc(100% - 5px) 100%,0 100%,0 5px);
+  background:linear-gradient(145deg,#124052,#071722 74%);
+  box-shadow:inset 0 0 12px #46e0d033,0 0 10px #46e0d018;
+  color:#b8fff7;
+  font-size:13px;
+  letter-spacing:.035em;
+  text-shadow:0 0 8px #46e0d066;
+}
+#unten button:hover{border-color:#c5fffa;background:linear-gradient(145deg,#1b6170,#0a2634);box-shadow:0 0 14px #46e0d055}
+#unten button:active{background:#46e0d0;color:#02090e}
+#unten #mic{color:#9ff6ee}
+#unten #stop{border-color:#ff8c8c66;color:#ffc1bd}
+#unten button[data-w]{width:34px;min-width:34px;padding:4px;font-size:15px}
+#unten #send{
+  border-color:#46e0d0;
+  background:linear-gradient(135deg,#9ffff4,#46cfe0);
+  color:#021016;
+  font-weight:700;
+  text-shadow:none;
+  box-shadow:0 0 18px #46e0d055,inset 0 1px #ffffff88;
+}
+#unten #txt{
+  border-color:#46e0d066;
+  background:linear-gradient(90deg,#071923,#0a202b);
+  box-shadow:inset 0 0 12px #46e0d014;
+  flex:1 1 220px;
+  min-width:120px;
+  min-height:32px;
+  padding:5px 10px;
+  font-size:13px;
+}
+#unten #txt:focus{outline:1px solid #46e0d077}
+@media(max-width:520px){
+  #unten{gap:5px;padding:7px 8px calc(7px + env(safe-area-inset-bottom))}
+  #unten button{min-height:30px;padding:4px 7px;font-size:12px}
+  #unten button[data-w]{width:31px;min-width:31px;padding:3px;font-size:14px}
+  #unten #txt{flex-basis:190px;min-height:30px;padding:4px 8px}
+  #log{font-size:10px;padding:4px 7px}
+}
+</style></head><body>
+<section class="f" id="jarvis" style="left:10px;top:clamp(14px,calc(50vh - 240px),38vh);display:block"><h2>JARVIS<span>✕</span></h2><div><canvas id="kugel" width="500" height="500"></canvas></div></section>
+<section class="f" id="holo" style="left:60px;top:90px"><h2>WÄCHTER<span>✕</span></h2><div><canvas id="bot" width="500" height="600"></canvas></div></section>
+<section class="f" id="kal" style="left:30px;top:130px"><h2>KALENDER<span>✕</span></h2><div id="termine"></div></section>
+<section class="f" id="yt" style="left:20px;top:170px"><h2>YOUTUBE<span>✕</span></h2><div><input id="ytl" placeholder="Video-Link einfügen" style="width:90%"><iframe id="ytf" height="150" allow="autoplay;encrypted-media;fullscreen"></iframe></div></section>
+<section class="f" id="ein" style="left:40px;top:60px"><h2>EINSTELLUNGEN<span>✕</span></h2><div>
+<input id="key" type="password" placeholder="API-Schlüssel" style="width:90%">
+<p><button id="save">Schlüssel speichern</button> <span id="kstat"></span></p>
+<p>Sprache: <select id="sprache"></select></p>
+<p>Stimme: <select id="stimme"></select></p>
+<p><button id="hand">Handsteuerung starten</button></p>
+<label><input type="checkbox" id="wake"> Dauerhaft auf „Hey Jarvis“ hören</label></div></section>
+<video id="cam" playsinline muted></video><div id="punkt"></div>
+<div id="unten"><div id="log">Speichere zuerst deinen Schlüssel unter ⚙️.</div>
+<button id="mic">Zuhören</button><button id="stop">Stopp</button><button data-w="kal">📅</button><button data-w="holo">🤖</button><button data-w="yt">▶️</button><button data-w="ein">⚙️</button>
+<input id="txt" placeholder="Frag Jarvis"><button id="send">Senden</button></div>
+<script>
+const $=id=>document.getElementById(id);
+let z=1,verlauf=[],termine=[],rec,sprich=false;
+try{termine=JSON.parse(localStorage.termine||"[]")}catch(e){}
+function zeige(id){const f=$(id);f.style.display="block";f.style.zIndex=++z}
+function zeigeLeiste(){document.body.classList.remove("leiste-aus")}
+function versteckeLeiste(){document.body.classList.add("leiste-aus")}
+document.querySelectorAll("[data-w]").forEach(b=>b.onclick=()=>zeige(b.dataset.w));
+document.querySelectorAll(".f").forEach(f=>{
+  const h=f.querySelector("h2");let d;
+  h.querySelector("span").onclick=()=>f.style.display="none";
+  h.onpointerdown=e=>{if(e.target!==h)return;d=[e.clientX-f.offsetLeft,e.clientY-f.offsetTop];h.setPointerCapture(e.pointerId);f.style.zIndex=++z};
+  h.onpointermove=e=>{if(d){f.style.left=e.clientX-d[0]+"px";f.style.top=e.clientY-d[1]+"px"}};
+  h.onpointerup=()=>d=null;
+});
+function kalender(){
+  const t=$("termine");t.textContent=termine.length?"":"Noch keine Termine. Sag: Trag morgen um 15 Uhr Zahnarzt ein.";
+  termine.sort((a,b)=>a.start.localeCompare(b.start)).forEach((e,i)=>{
+    const p=document.createElement("p"),b=document.createElement("button");
+    p.textContent=new Date(e.start).toLocaleString("de-DE",{dateStyle:"medium",timeStyle:"short"})+": "+e.titel+" ";
+    b.textContent="Löschen";b.onclick=()=>{termine.splice(i,1);kalender()};p.append(b);t.append(p)});
+  try{localStorage.termine=JSON.stringify(termine)}catch(e){}
+}
+kalender();
+function sage(text){
+  $("log").textContent=text;speechSynthesis.cancel();
+  const u=new SpeechSynthesisUtterance(text),v=speechSynthesis.getVoices(),lang=aktuelleSprache().toLowerCase();
+  const passende=v.filter(x=>x.lang.toLowerCase().startsWith(lang.split("-")[0]));
+  const maennlicheNamen=["Viktor","Markus","Martin","Yannick","Rocko","Reed","Eddy","David","Daniel","James","George","Thomas","Alex","Mark","Fred","Oliver","Jorge","Pierre","Nicolas","Diego","Yuri"];
+  const ausgewaehlt=v.find(x=>`${x.name}|${x.lang}`===$("stimme").value);
+  u.lang=ausgewaehlt?.lang||aktuelleSprache();u.pitch=.32;u.rate=.84;
+  u.voice=ausgewaehlt||maennlicheNamen.map(n=>passende.find(x=>x.name.toLowerCase().includes(n.toLowerCase()))).find(Boolean)||passende[0]||v[0]||null;
+  sprich=true;if(rec)rec.abort();
+  u.onend=u.onerror=()=>{sprich=false;if($("wake").checked)hoere(true)};
+  speechSynthesis.speak(u);
+}
+const sprachOptionen=[["Deutsch","de-DE"],["English (US)","en-US"],["English (UK)","en-GB"],["Español","es-ES"],["Español (Latinoamérica)","es-MX"],["Français","fr-FR"],["Italiano","it-IT"],["Português (Brasil)","pt-BR"],["Português","pt-PT"],["Русский","ru-RU"],["日本語","ja-JP"],["中文（简体）","zh-CN"],["中文（繁體）","zh-TW"],["한국어","ko-KR"],["العربية","ar-SA"],["हिन्दी","hi-IN"],["Nederlands","nl-NL"],["Polski","pl-PL"],["Türkçe","tr-TR"],["Svenska","sv-SE"],["Dansk","da-DK"],["Norsk","nb-NO"],["Suomi","fi-FI"],["Čeština","cs-CZ"],["Ελληνικά","el-GR"],["עברית","he-IL"],["Bahasa Indonesia","id-ID"],["ไทย","th-TH"],["Tiếng Việt","vi-VN"],["Українська","uk-UA"]];
+function aktuelleSprache(){return $("sprache").value==="auto"?(navigator.languages?.[0]||navigator.language||"de-DE"):$("sprache").value}
+function richteSprachenEin(){
+  const s=$("sprache");let alt="auto";try{alt=localStorage.sprache||"auto"}catch(e){}
+  s.replaceChildren(new Option("Automatisch (Gerätesprache)","auto"),...sprachOptionen.map(([n,v])=>new Option(n,v)));
+  if([...s.options].some(o=>o.value===alt))s.value=alt;
+}
+function stimmen(){
+  const s=$("stimme"),voices=speechSynthesis.getVoices();let alt="";try{alt=localStorage.stimme||""}catch(e){}
+  const options=voices.map(v=>new Option(`${v.name} (${v.lang})`,`${v.name}|${v.lang}`));
+  s.replaceChildren(new Option("Automatisch – tiefe Stimme",""),...options);
+  if([...s.options].some(o=>o.value===alt))s.value=alt;
+  else{const old=voices.find(v=>v.name===alt);if(old)s.value=`${old.name}|${old.lang}`}
+}
+richteSprachenEin();
+speechSynthesis.onvoiceschanged=stimmen;stimmen();
+$("sprache").onchange=e=>{try{localStorage.sprache=e.target.value}catch(x){}};
+$("stimme").onchange=e=>{try{localStorage.stimme=e.target.value}catch(x){}sage("Ich verwende jetzt die ausgewählte Stimme.")};
+addEventListener("pointerdown",()=>wecke(),{once:true});
+const apps={youtube:"youtube://","you tube":"youtube://","google maps":"comgooglemaps://","apple maps":"maps://",maps:"maps://",karten:"maps://",whatsapp:"whatsapp://",telegram:"tg://",signal:"sgnl://",spotify:"spotify://","apple music":"music://",instagram:"instagram://app",facebook:"fb://",messenger:"fb-messenger://",tiktok:"https://www.tiktok.com",netflix:"nflx://","prime video":"aiv://","disney plus":"disneyplus://",facetime:"facetime://",telefon:"tel:",phone:"tel:",nachrichten:"sms:",messages:"sms:",mail:"mailto:",email:"mailto:",kalender:"calshow://",calendar:"calshow://","app store":"itms-apps://",google:"https://www.google.com"};
+function oeffne(url,name){
+  if(!/^(https|youtube|comgooglemaps|maps|whatsapp|tg|sgnl|spotify|music|instagram|fb|fb-messenger|nflx|aiv|disneyplus|facetime|calshow|itms-apps|tel|sms|mailto):/.test(url))return;
+  const a=document.createElement("a");a.href=url;a.textContent=" "+name+" öffnen";a.target="_blank";
+  $("log").append(a);location.href=url;
+}
+const lies=()=>{try{return localStorage.jkey||""}catch(e){return ""}};
+async function post(url,headers,body){
+  const r=await fetch(url,{method:"POST",signal:AbortSignal.timeout(45000),headers:{"Content-Type":"application/json",...headers},body:JSON.stringify(body)});
+  if(!r.ok){
+    const raw=await r.text();
+    let detail="";
+    try{
+      const data=JSON.parse(raw);
+      detail=data.error?.message||data.message||"";
+    }catch(e){}
+    if(r.status===429){
+      const retry=r.headers.get("retry-after");
+      throw Error("Fehler 429: Das API-Kontingent oder Ratenlimit des Anbieters ist erreicht. Bei wiederholtem Fehler Nutzung, Guthaben und Limit beim Anbieter prüfen."+(retry?" Retry-After: "+retry+" Sekunden.":"")+(detail?" Anbieterhinweis: "+detail:""));
+    }
+    throw Error("Der Anbieter meldet Fehler "+r.status+"."+(detail?" Anbieterhinweis: "+detail:" Prüfe Schlüssel, Modell und Anfrage."));
+  }
+  return r.json();
+}
+async function frage(verlauf){
+  const k=lies();if(!k)return{antwort:"Bitte zuerst den API-Schlüssel in den Einstellungen speichern."};
+  const system="You are Jarvis. Reply briefly in the same language as the user's message. Local time: "+new Date().toLocaleString(aktuelleSprache(),{dateStyle:"full",timeStyle:"short"})+'. Return only JSON: {"antwort":"...","termin":null,"url":null}. For a calendar event, set termin={"titel":"...","start":"YYYY-MM-DDTHH:MM"}. For an app or website request, set url to a suitable https URL only.';
+  let t;
+  if(k.startsWith("sk-ant-")){const d=await post("https://api.anthropic.com/v1/messages",{"x-api-key":k,"anthropic-version":"2023-06-01","anthropic-dangerous-direct-browser-access":"true"},{model:"claude-haiku-5-5",max_tokens:1500,system,messages:verlauf,tools:[{type:"web_search_20250305",name:"web_search",max_uses:3}]});t=d.content.map(c=>c.type==="text"?c.text:"").join("")}
+  else if(k.startsWith("sk-")){const d=await post("https://api.openai.com/v1/responses",{Authorization:"Bearer "+k},{model:"gpt-6-luna",instructions:system,input:verlauf,tools:[{type:"web_search"}]});t=d.output.filter(o=>o.type==="message").flatMap(o=>o.content).map(c=>c.text||"").join("")}
+  else{const d=await post("https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-latest:generateContent",{"x-goog-api-key":k},{system_instruction:{parts:[{text:system}]},contents:verlauf.map(m=>({role:m.role==="assistant"?"model":"user",parts:[{text:m.content}]})),tools:[{google_search:{}}]});t=d.candidates[0].content.parts.map(p=>p.text||"").join("")}
+  try{return JSON.parse(t.slice(t.indexOf("{"),t.lastIndexOf("}")+1))}catch(e){return{antwort:t}}
+}
+async function befehl(q){
+  q=q.trim().replace(/[.!?]+$/,"");if(!q)return;
+  const k=q.toLowerCase();
+  if(/^(zeig|zeige|öffne|blende ein|show|display).*(leiste|steuerleiste|toolbar|controls|bar)$/.test(k)){zeigeLeiste();return sage("Steuerleiste eingeblendet.")}
+  if(/^(versteck|verberge|blende aus|hide).*(leiste|steuerleiste|toolbar|controls|bar)$/.test(k)){versteckeLeiste();return sage("Steuerleiste ausgeblendet.")}
+  if(/^(hör auf zuzuhören|beende sprachsteuerung|deaktiviere hey jarvis|stop listening|turn off wake word)$/.test(k)){$("wake").checked=false;if(rec)rec.abort();zeigeLeiste();return sage("Sprachsteuerung beendet.")}
+  if(/^(iron ?man|wächter|hologramm)$|(öffne|zeig).*(hologramm|wächter|iron ?man)/.test(k)){zeige("holo");return sage("Wächter-Hologramm ist geöffnet.")}
+  if(/(öffne|zeig).*kalender/.test(k)){zeige("kal");return sage("Kalender geöffnet.");}
+  if(/youtube.?fenster/.test(k)){zeige("yt");return sage("YouTube-Fenster geöffnet.");}
+  const m=k.match(/^(?:öffne|starte|open|start) (?:mir )?(?:(?:die|den|das) app |the app )?(.+)$/)||k.match(/^(.+) (?:öffnen|öffne|open)$/);
+  if(m&&apps[m[1]]){sage("Ich öffne "+m[1]+".");return oeffne(apps[m[1]],m[1])}
+  $("log").textContent="Einen Moment …";
+  verlauf.push({role:"user",content:q});
+  try{
+    const d=await frage(verlauf);
+    verlauf.push({role:"assistant",content:d.antwort||"Erledigt."});verlauf=verlauf.slice(-10);
+    if(d.termin&&!isNaN(Date.parse(d.termin.start))){termine.push(d.termin);kalender();zeige("kal")}
+    sage(d.antwort||"Erledigt.");
+    if(d.url)oeffne(d.url,"Seite");
+  }catch(e){verlauf.pop();sage(e.name==="TimeoutError"?"Keine Antwort nach 45 Sekunden. Prüfe das Internet und versuch es nochmal.":e.message)}
+}
+function wecke(){speechSynthesis.speak(new SpeechSynthesisUtterance(""))}
+function hoere(dauer){
+  const S=window.SpeechRecognition||window.webkitSpeechRecognition;
+  if(!S){sage("Dieser Browser hat keine Spracherkennung. Bitte Safari nutzen.");return false}
+  if(rec){rec.onend=null;rec.abort()}
+  rec=new S();rec.lang=aktuelleSprache();rec.continuous=dauer;
+  rec.onresult=e=>{let t=e.results[e.results.length-1][0].transcript;
+    if(dauer){const m=t.match(/(?:hey|hi|hallo)[ ,]*(?:jarvis|dscharwis|jarwis)[ ,]*(.*)/i);if(!m)return;t=m[1]}
+    befehl(t)};
+  rec.onend=()=>{document.body.classList.remove("orb-listening");if($("wake").checked&&!sprich)setTimeout(()=>hoere(true),400)};
+  rec.onerror=e=>{document.body.classList.remove("orb-listening");if(e.error==="not-allowed"){$("wake").checked=false;zeigeLeiste();$("log").textContent="Erlaube Mikrofon und Diktierfunktion in den iPhone-Einstellungen."}};
+  try{rec.start();document.body.classList.add("orb-listening");if(!dauer)$("log").textContent="Ich höre …"}
+  catch(e){document.body.classList.remove("orb-listening");zeigeLeiste();$("log").textContent="Spracherkennung konnte nicht starten: "+e.message;return false}
+  return true;
+}
+$("mic").onclick=()=>{wecke();hoere(false)};
+$("kugel").setAttribute("role","button");
+$("kugel").setAttribute("tabindex","0");
+$("kugel").setAttribute("aria-label","Zum Sprechen tippen");
+$("kugel").title="Zum Sprechen tippen";
+$("kugel").onclick=()=>{wecke();hoere(false)};
+$("kugel").onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();wecke();hoere(false)}};
+$("wake").onchange=e=>{wecke();if(e.target.checked){if(hoere(true))versteckeLeiste();else e.target.checked=false}else{if(rec)rec.abort();zeigeLeiste()}};
+$("stop").onclick=()=>{$("wake").checked=false;if(rec)rec.abort();speechSynthesis.cancel();zeigeLeiste()};
+$("send").onclick=()=>{wecke();befehl($("txt").value);$("txt").value=""};
+$("txt").onkeydown=e=>{if(e.key==="Enter")$("send").click()};
+const melde=t=>{$("kstat").textContent=t;$("log").textContent=t};
+$("save").onclick=()=>{const w=$("key").value.trim();if(!w)return melde("Bitte zuerst den Schlüssel ins Feld einfügen.");try{localStorage.jkey=w;$("key").value="";melde("Gespeichert")}catch(e){melde("Speichern blockiert. Privates Surfen ausschalten.")}};
+if(lies()){$("kstat").textContent="Gespeichert";$("log").textContent="Bereit."}
+$("ytl").onchange=e=>{const m=e.target.value.match(/(?:v=|youtu\.be\/|shorts\/)([\w-]{11})/);if(m)$("ytf").src="https://www.youtube.com/embed/"+m[1]+"?playsinline=1"};
+/* Hologramme */
+function linien(c,L,w,s,farbe){
+  const g=c.getContext("2d");g.clearRect(0,0,c.width,c.height);g.strokeStyle=farbe;g.lineWidth=2;g.shadowColor=farbe;g.shadowBlur=8;
+  for(const l of L){g.beginPath();l.forEach(([x,y,zz],i)=>{const X=x*Math.cos(w)+zz*Math.sin(w),Z=zz*Math.cos(w)-x*Math.sin(w),p=1/(1+Z*.18);g[i?"lineTo":"moveTo"](c.width/2+X*s*p,c.height/2+y*s*p)});g.stroke()}
+}
+const kreis=f=>Array.from({length:37},(_,i)=>f(i/36*2*Math.PI));
+const K=[];
+for(let i=1;i<9;i++){const b=i/9*Math.PI;K.push(kreis(a=>[Math.sin(b)*Math.cos(a),Math.cos(b),Math.sin(b)*Math.sin(a)]))}
+for(let i=0;i<9;i++){const a=i/9*Math.PI;K.push(kreis(b=>[Math.sin(b)*Math.cos(a),Math.cos(b),Math.sin(b)*Math.sin(a)]))}
+const R=[];
+function box(x,y,w,h,t){const e=(yy,zz)=>[[x-w,yy,zz],[x+w,yy,zz]],q=yy=>[[x-w,yy,-t],[x+w,yy,-t],[x+w,yy,t],[x-w,yy,t],[x-w,yy,-t]];R.push(q(y),q(y+h));for(const X of[x-w,x+w])for(const Z of[-t,t])R.push([[X,y,Z],[X,y+h,Z]])}
+box(0,-2.3,.45,.6,.4);box(0,-1.5,.8,1.4,.45);box(-1.15,-1.45,.22,1.7,.22);box(1.15,-1.45,.22,1.7,.22);box(-.4,.05,.28,2,.28);box(.4,.05,.28,2,.28);
+R.push([[-.3,-2,.41],[.3,-2,.41]],[[0,-2.3,0],[0,-2.7,0]]);
+function ringe(t){
+  const g=$("kugel").getContext("2d");g.save();g.translate(250,250);g.shadowBlur=10;
+  [[215,3,.0004,3],[232,8,-.00025,8],[245,1.5,.0007,2]].forEach(([r,w,v,n],i)=>{g.lineWidth=w;g.strokeStyle=g.shadowColor=sprich?"#ffc477":i===1?"#1f7f99":"#46e0d0";
+    for(let k=0;k<n;k++){const a=t*v+k*2*Math.PI/n;g.beginPath();g.arc(0,0,r,a,a+4.6/n);g.stroke()}});
+  g.restore();
+}
+(function male(t){
+  linien($("kugel"),K,t/(sprich?600:2500),175*(sprich?1+Math.sin(t/90)*.06:1),"#46e0d0");ringe(t);
+  linien($("bot"),R,t/1500,100,"#46e0d0");requestAnimationFrame(male);
+})(0);
+/* Handsteuerung */
+$("hand").onclick=async()=>{
+  try{
+    $("log").textContent="Lade Handerkennung …";
+    const u="https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14";
+    const {HandLandmarker,FilesetResolver}=await import(u+"/vision_bundle.mjs");
+    const h=await HandLandmarker.createFromOptions(await FilesetResolver.forVisionTasks(u+"/wasm"),{baseOptions:{modelAssetPath:"https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task"},runningMode:"VIDEO",numHands:1});
+    const v=$("cam");v.srcObject=await navigator.mediaDevices.getUserMedia({video:{facingMode:"user"}});v.style.display="block";await v.play();
+    $("log").textContent="Faust = antippen. Daumen an Zeigefinger = Fenster greifen.";
+    let griff,zu=false,alt=-1,daumen=false,ziel;
+    (function los(){
+      if(v.currentTime!==alt){alt=v.currentTime;
+        const l=h.detectForVideo(v,performance.now()).landmarks[0],p=$("punkt");p.style.display=l?"block":"none";
+        if(l){const cl=n=>Math.min(1,Math.max(0,(n-.15)/.7)),x=cl(1-l[5].x)*(innerWidth-1),y=cl(l[5].y)*(innerHeight-1),ab=(i,j)=>Math.hypot((l[i].x-l[j].x)*v.videoWidth,(l[i].y-l[j].y)*v.videoHeight),gebeugteFinger=[8,12,16,20].filter(i=>ab(0,i)<ab(0,i-2)*1.12).length,faust=gebeugteFinger>=3,jetzt=!faust&&Math.hypot(l[4].x-l[8].x,l[4].y-l[8].y)<(zu?.09:.05);
+          let k=document.elementFromPoint(x,y)?.closest("button,input,h2 span,a,canvas#kugel");
+          if(faust){
+            const kreuz=[...document.querySelectorAll(".f h2 span")].find(el=>{
+              if(!el.getClientRects().length)return false;
+              const r=el.getBoundingClientRect(),dx=Math.max(r.left-x,0,x-r.right),dy=Math.max(r.top-y,0,y-r.bottom);
+              return Math.hypot(dx,dy)<=34;
+            });
+            if(kreuz)k=kreuz;
+          }
+          if(ziel!==k){if(ziel)ziel.style.outline="";ziel=k;if(k)k.style.outline="3px solid #ffc477"}
+          if(faust&&!daumen&&k){if(k.matches("input:not([type=checkbox])"))k.focus();else k.click()}daumen=faust;
+          p.style.left=x+"px";p.style.top=y+"px";p.style.background=jetzt?"#ffc477":"";
+          if(jetzt&&!zu){const f=document.elementFromPoint(x,y)?.closest(".f");if(f){griff=[f,x-f.offsetLeft,y-f.offsetTop];f.style.zIndex=++z}}
+          if(jetzt&&griff){griff[0].style.left=x-griff[1]+"px";griff[0].style.top=y-griff[2]+"px"}
+          if(!jetzt)griff=null;zu=jetzt}
+        else{griff=null;zu=false}}
+      requestAnimationFrame(los)})();
+  }catch(e){$("log").textContent="Handsteuerung nicht gestartet: "+e.message}
+};
+</script></body></html>
