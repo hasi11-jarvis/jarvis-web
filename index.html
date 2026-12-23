@@ -189,6 +189,7 @@ button:active{background:#46e0d0;color:#02090e}
 <script>
 const $=id=>document.getElementById(id);
 let z=1,verlauf=[],termine=[],rec,sprich=false;
+let handActive=false,handTask=null,handStream=null;
 try{termine=JSON.parse(localStorage.termine||"[]")}catch(e){}
 function zeige(id){const f=$(id);f.style.display="block";f.style.zIndex=++z}
 function zeigeLeiste(){document.body.classList.remove("leiste-aus")}
@@ -350,35 +351,57 @@ function ringe(t){
 })(0);
 /* Handsteuerung */
 $("hand").onclick=async()=>{
+  if(handActive){stopHandsteuerung("Handsteuerung beendet.");return}
   try{
     $("log").textContent="Lade Handerkennung …";
     const u="https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14";
     const {HandLandmarker,FilesetResolver}=await import(u+"/vision_bundle.mjs");
-    const h=await HandLandmarker.createFromOptions(await FilesetResolver.forVisionTasks(u+"/wasm"),{baseOptions:{modelAssetPath:"https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task"},runningMode:"VIDEO",numHands:1});
-    const v=$("cam");v.srcObject=await navigator.mediaDevices.getUserMedia({video:{facingMode:"user"}});v.style.display="block";await v.play();
-    $("log").textContent="Faust = antippen. Daumen an Zeigefinger = Fenster greifen.";
-    let griff,zu=false,alt=-1,daumen=false,ziel;
+    handTask=await HandLandmarker.createFromOptions(await FilesetResolver.forVisionTasks(u+"/wasm"),{baseOptions:{modelAssetPath:"https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task"},runningMode:"VIDEO",numHands:1});
+    const v=$("cam");handStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:"user"}});v.srcObject=handStream;v.style.display="block";await v.play();
+    handActive=true;$("hand").textContent="Handsteuerung stoppen";
+    $("log").textContent="Zeige+Mittelfinger: auswählen. Faust: Kamera aus. Daumen+Zeigefinger: Fenster greifen.";
+    let griff,zu=false,alt=-1,ziel,auswahlGeklemmt=false;
     (function los(){
+      if(!handActive)return;
       if(v.currentTime!==alt){alt=v.currentTime;
-        const l=h.detectForVideo(v,performance.now()).landmarks[0],p=$("punkt");p.style.display=l?"block":"none";
-        if(l){const cl=n=>Math.min(1,Math.max(0,(n-.15)/.7)),x=cl(1-l[5].x)*(innerWidth-1),y=cl(l[5].y)*(innerHeight-1),ab=(i,j)=>Math.hypot((l[i].x-l[j].x)*v.videoWidth,(l[i].y-l[j].y)*v.videoHeight),gebeugteFinger=[8,12,16,20].filter(i=>ab(0,i)<ab(0,i-2)*1.12).length,faust=gebeugteFinger>=3,jetzt=!faust&&Math.hypot(l[4].x-l[8].x,l[4].y-l[8].y)<(zu?.09:.05);
-          let k=document.elementFromPoint(x,y)?.closest("button,input,h2 span,a,canvas#kugel");
-          if(faust){
-            const kreuz=[...document.querySelectorAll(".f h2 span")].find(el=>{
-              if(!el.getClientRects().length)return false;
-              const r=el.getBoundingClientRect(),dx=Math.max(r.left-x,0,x-r.right),dy=Math.max(r.top-y,0,y-r.bottom);
-              return Math.hypot(dx,dy)<=34;
-            });
-            if(kreuz)k=kreuz;
+        const l=handTask.detectForVideo(v,performance.now()).landmarks[0],p=$("punkt");p.style.display=l?"block":"none";
+        if(l){
+          const cl=n=>Math.min(1,Math.max(0,(n-.15)/.7)),x=cl(1-l[8].x)*(innerWidth-1),y=cl(l[8].y)*(innerHeight-1);
+          const ab=(i,j)=>Math.hypot((l[i].x-l[j].x)*v.videoWidth,(l[i].y-l[j].y)*v.videoHeight);
+          const gebeugteFinger=[8,12,16,20].filter(i=>ab(0,i)<ab(0,i-2)*1.12).length;
+          if(gebeugteFinger>=3){
+            stopHandsteuerung("Faust erkannt – Kamera und Handsteuerung ausgeschaltet.");
+            return;
           }
+          const offeneHand=gebeugteFinger===0;
+          if(offeneHand)auswahlGeklemmt=false;
+          const zusammen=ab(8,12)<(auswahlGeklemmt?34:22),k=document.elementFromPoint(x,y)?.closest("button,input,h2 span,a,canvas#kugel");
           if(ziel!==k){if(ziel)ziel.style.outline="";ziel=k;if(k)k.style.outline="3px solid #ffc477"}
-          if(faust&&!daumen&&k){if(k.matches("input:not([type=checkbox])"))k.focus();else k.click()}daumen=faust;
-          p.style.left=x+"px";p.style.top=y+"px";p.style.background=jetzt?"#ffc477":"";
-          if(jetzt&&!zu){const f=document.elementFromPoint(x,y)?.closest(".f");if(f){griff=[f,x-f.offsetLeft,y-f.offsetTop];f.style.zIndex=++z}}
-          if(jetzt&&griff){griff[0].style.left=x-griff[1]+"px";griff[0].style.top=y-griff[2]+"px"}
-          if(!jetzt)griff=null;zu=jetzt}
-        else{griff=null;zu=false}}
-      requestAnimationFrame(los)})();
-  }catch(e){$("log").textContent="Handsteuerung nicht gestartet: "+e.message}
+          if(zusammen&&!auswahlGeklemmt&&k){
+            if(k.matches("input:not([type=checkbox])"))k.focus();
+            else k.click();
+            auswahlGeklemmt=true;
+          }
+          const greifen=!zusammen&&Math.hypot(l[4].x-l[8].x,l[4].y-l[8].y)<(zu?.09:.05);
+          p.style.left=x+"px";p.style.top=y+"px";p.style.background=zusammen?"#ffc477":greifen?"#46e0d0":"";
+          if(greifen&&!zu){const f=document.elementFromPoint(x,y)?.closest(".f");if(f){griff=[f,x-f.offsetLeft,y-f.offsetTop];f.style.zIndex=++z}}
+          if(greifen&&griff){griff[0].style.left=x-griff[1]+"px";griff[0].style.top=y-griff[2]+"px"}
+          if(!greifen)griff=null;zu=greifen;
+        }else{griff=null;zu=false;auswahlGeklemmt=false}
+      }
+      if(handActive)requestAnimationFrame(los);
+    })();
+  }catch(e){stopHandsteuerung("Handsteuerung nicht gestartet: "+e.message)}
 };
+function stopHandsteuerung(meldung){
+  handActive=false;
+  for(const track of handStream?.getTracks()||[])track.stop();
+  handStream=null;
+  const v=$("cam");if(v){v.pause();v.srcObject=null;v.style.display="none"}
+  handTask?.close();handTask=null;
+  $("punkt").style.display="none";
+  $("hand").textContent="Handsteuerung starten";
+  document.querySelectorAll(".f h2 span,button,input,a,canvas#kugel").forEach(el=>el.style.outline="");
+  $("log").textContent=meldung;
+}
 </script></body></html>
