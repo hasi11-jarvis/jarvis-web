@@ -196,7 +196,7 @@ button:active{background:#46e0d0;color:#02090e}
 #aktion a{padding:16px 22px;background:#46e0d0;color:#02090e;font-weight:700;text-decoration:none;border-radius:4px}
 #aktion button{padding:14px}
 </style></head><body>
-<div id="topbar" aria-label="Jarvis-Version, Datum und Uhrzeit"><span>JARVIS</span><span class="version">v1.6.1</span><span class="clock" id="clock"></span></div>
+<div id="topbar" aria-label="Jarvis-Version, Datum und Uhrzeit"><span>JARVIS</span><span class="version">v1.7.0</span><span class="clock" id="clock"></span></div>
 <section class="f" id="jarvis" style="left:10px;top:clamp(14px,calc(50vh - 240px),38vh);display:block"><h2>JARVIS<span>✕</span></h2><div><canvas id="kugel" width="500" height="500"></canvas></div></section>
 <section class="f" id="holo" style="left:60px;top:90px"><h2>WÄCHTER<span>✕</span></h2><div><canvas id="bot" width="500" height="600"></canvas></div></section>
 <section class="f" id="kal" style="left:30px;top:130px"><h2>KALENDER<span>✕</span></h2><div id="termine"></div></section>
@@ -642,35 +642,59 @@ $("mc").onpointermove=e=>{if(mzug!==null){mdreh+=(e.clientX-mzug)/80;mzug=e.clie
 $("mc").onpointerup=$("mc").onpointercancel=()=>{if(mzug!==null)mdreh-=performance.now()/2000;mzug=null};
 try{zeigeModell(JSON.parse(localStorage.modell))}catch(e){}
 /* Handsteuerung */
+function handGeste(l,w,h,drueckt){
+  const ab=(i,j)=>Math.hypot((l[i].x-l[j].x)*w,(l[i].y-l[j].y)*h),hand=ab(0,9)||1;
+  if([12,16,20].every(i=>ab(0,i)<ab(0,i-2)*1.05)&&ab(0,8)<hand*1.25)return "faust";
+  return ab(4,8)<hand*(drueckt?.55:.35)?"druck":"zeigen";
+}
 $("hand").onclick=async()=>{
   if(handActive){stopHandsteuerung("Handsteuerung beendet.");return}
   try{
     $("log").textContent="Lade Handerkennung …";
     const u="https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14";
     const {HandLandmarker,FilesetResolver}=await import(u+"/vision_bundle.mjs");
-    handTask=await HandLandmarker.createFromOptions(await FilesetResolver.forVisionTasks(u+"/wasm"),{baseOptions:{modelAssetPath:"https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task"},runningMode:"VIDEO",numHands:1});
-    const v=$("cam");handStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:"user"}});v.srcObject=handStream;v.style.display="block";await v.play();
+    handTask=await HandLandmarker.createFromOptions(await FilesetResolver.forVisionTasks(u+"/wasm"),{baseOptions:{modelAssetPath:"https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task"},runningMode:"VIDEO",numHands:1,minHandDetectionConfidence:.4,minHandPresenceConfidence:.4,minTrackingConfidence:.4});
+    const v=$("cam");handStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:"user",width:{ideal:960},height:{ideal:720}}});v.srcObject=handStream;v.style.display="block";await v.play();
     handActive=true;$("hand").textContent="Handsteuerung stoppen";
-    $("log").textContent="Faust = antippen. Daumen an Zeigefinger = Fenster greifen. Handsteuerung stoppen = Kamera aus.";
-    let griff,zu=false,alt=-1,faustVorher=false,ziel;
+    $("log").textContent="Zeigefinger = Kreis bewegen. Daumen und Zeigefinger zusammen = drücken. Faust kurz halten = Kamera aus.";
+    let griff=null,druck=null,alt=-1,faustSeit=0,gesehen=0,x=null,y=0,ziel=null;
+    const markiere=k=>{if(ziel!==k){if(ziel)ziel.style.outline="";ziel=k;if(k)k.style.outline="3px solid #ffc477"}};
     (function los(){
       if(!handActive)return;
       if(v.currentTime!==alt){alt=v.currentTime;
-        const l=handTask.detectForVideo(v,performance.now()).landmarks[0],p=$("punkt");p.style.display=l?"block":"none";
+        const jetzt=performance.now(),l=handTask.detectForVideo(v,jetzt).landmarks[0],p=$("punkt");
         if(l){
-          const cl=n=>Math.min(1,Math.max(0,(n-.15)/.7)),x=cl(1-l[5].x)*(innerWidth-1),y=cl(l[5].y)*(innerHeight-1);
-          const ab=(i,j)=>Math.hypot((l[i].x-l[j].x)*v.videoWidth,(l[i].y-l[j].y)*v.videoHeight);
-          const faust=[8,12,16,20].filter(i=>ab(0,i)<ab(0,i-2)*1.05).length===4;
-          const greifen=!faust&&Math.hypot(l[4].x-l[8].x,l[4].y-l[8].y)<(zu?.09:.05);
-          const k=document.elementFromPoint(x,y)?.closest("button,input,h2 span,a,canvas#kugel");
-          if(ziel!==k){if(ziel)ziel.style.outline="";ziel=k;if(k)k.style.outline="3px solid #ffc477"}
-          if(faust&&!faustVorher&&k){if(k.matches("input:not([type=checkbox])"))k.focus();else k.click()}
-          faustVorher=faust;
-          p.style.left=x+"px";p.style.top=y+"px";p.style.background=greifen?"#ffc477":"";
-          if(greifen&&!zu){const f=document.elementFromPoint(x,y)?.closest(".f");if(f){griff=[f,x-f.offsetLeft,y-f.offsetTop];f.style.zIndex=++z}}
-          if(greifen&&griff){griff[0].style.left=x-griff[1]+"px";griff[0].style.top=y-griff[2]+"px"}
-          if(!greifen)griff=null;zu=greifen;
-        }else{griff=null;zu=false;faustVorher=false}
+          gesehen=jetzt;p.style.display="block";
+          const g=handGeste(l,v.videoWidth,v.videoHeight,!!druck);
+          if(g==="faust"){
+            druck=griff=null;faustSeit=faustSeit||jetzt;p.style.background="#ff6b6b";
+            if(jetzt-faustSeit>600){stopHandsteuerung("Kamera geschlossen.");return}
+          }else{
+            faustSeit=0;
+            const cl=n=>Math.min(1,Math.max(0,(n-.18)/.64)),nx=cl(1-l[8].x)*(innerWidth-1),ny=cl(l[8].y)*(innerHeight-1);
+            if(x===null){x=nx;y=ny}
+            const traege=Math.min(.85,.2+Math.hypot(nx-x,ny-y)/150);
+            x+=(nx-x)*traege;y+=(ny-y)*traege;
+            const unter=document.elementFromPoint(x,y);
+            const k=unter?.closest("button,input,select,h2 span,a,canvas#kugel");
+            if(g==="druck"){
+              if(!druck){
+                druck={x,y,k:ziel||k,weg:false};
+                const f=!druck.k&&unter?.closest(".f");
+                if(f){griff=[f,x-f.offsetLeft,y-f.offsetTop];f.style.zIndex=++z}
+              }
+              if(Math.hypot(x-druck.x,y-druck.y)>40)druck.weg=true;
+              if(griff){griff[0].style.left=x-griff[1]+"px";griff[0].style.top=y-griff[2]+"px"}
+            }else{
+              if(druck&&druck.k&&!druck.weg){
+                if(druck.k.matches("input:not([type=checkbox]),select"))druck.k.focus();else druck.k.click();
+              }
+              druck=griff=null;markiere(k);
+              if(!handActive)return;
+            }
+            p.style.left=x+"px";p.style.top=y+"px";p.style.background=druck?"#ffc477":"";
+          }
+        }else if(jetzt-gesehen>350){p.style.display="none";druck=griff=null;faustSeit=0;x=null;markiere(null)}
       }
       if(handActive)requestAnimationFrame(los);
     })();
