@@ -330,10 +330,10 @@ async function befehl(q){
   q=q.trim().replace(/[.!?]+$/,"");if(!q)return;
   const k=q.toLowerCase();
   dialogEintrag("SIR",q);
-  if(/^(öffne|zeig|zeige|starte).*(gespräch|unterhaltung|transkript|verlauf|dialogfenster)/.test(k)){zeige("gespraech");return sage("Gesprächsfenster geöffnet, Sir.")}
-  if(/^(schließe|schliess|versteck|verberge).*(gespräch|unterhaltung|transkript|verlauf|dialogfenster)/.test(k)){$("gespraech").style.display="none";return sage("Gesprächsfenster geschlossen, Sir.")}
-  if(/^(öffne|zeig|zeige|starte).*(notiz|textfenster|schreibfenster)/.test(k)){zeige("notizen");return sage("Notizfenster geöffnet.")}
-  if(/^(schließe|schliess|versteck|verberge).*(notiz|textfenster|schreibfenster)/.test(k)){ $("notizen").style.display="none";return sage("Notizfenster geschlossen.")}
+  if(/^(öffne|öffnen|zeig|zeige|starte|blende ein|einblenden|show|open)\b.*(gespräch|unterhaltung|transkript|verlauf|dialogfenster|textfeld|textfenster|gesprächsprotokoll|gesprochenen text)/.test(k)){zeige("gespraech");return sage("Gesprächs-Textfenster geöffnet, Sir.")}
+  if(/^(schließe|schliess|versteck|verberge|close|hide)\b.*(gespräch|unterhaltung|transkript|verlauf|dialogfenster|textfeld|textfenster|gesprächsprotokoll|gesprochenen text)/.test(k)){$("gespraech").style.display="none";return sage("Gesprächs-Textfenster geschlossen, Sir.")}
+  if(/^(öffne|öffnen|zeig|zeige|starte|blende ein|einblenden|show|open)\b.*(notiz|notizfenster|schreibfenster)/.test(k)){zeige("notizen");return sage("Notizfenster geöffnet, Sir.")}
+  if(/^(schließe|schliess|versteck|verberge|close|hide)\b.*(notiz|notizfenster|schreibfenster)/.test(k)){$("notizen").style.display="none";return sage("Notizfenster geschlossen, Sir.")}
   if(/^(öffne|zeig|zeige|starte).*(wetter|weather)/.test(k)){
     const ort=q.replace(/^(öffne|zeig|zeige|starte)\s+/i,"").replace(/(wetter|weather)/ig,"").trim();
     const wetterOrt=ort?encodeURIComponent(ort):"";
@@ -341,8 +341,8 @@ async function befehl(q){
     return sage(ort?"Wetterfenster für "+ort+" geöffnet.":"Wetterfenster geöffnet.");
   }
   if(/^(öffne|zeig|zeige|starte).*(webseite|website|internetfenster|browserfenster)/.test(k)){zeige("web");return sage("Webfenster geöffnet.")}
-  if(/^(zeig|zeige|öffne|blende ein|show|display).*(leiste|steuerleiste|toolbar|controls|bar)$/.test(k)){zeigeLeiste();return sage("Steuerleiste eingeblendet.")}
-  if(/^(versteck|verberge|blende aus|hide).*(leiste|steuerleiste|toolbar|controls|bar)$/.test(k)){versteckeLeiste();return sage("Steuerleiste ausgeblendet.")}
+  if(/^(?:öffne|öffnen|zeig|zeige|blende ein|einblenden|bring|hol|show|open|display)\b.*\b(?:leiste(?: unten)?|untere leiste|steuerleiste|toolbar|controls|bottom bar)\b.*$/.test(k)||/^(?:die )?(?:untere? )?(?:steuer)?leiste(?: unten)?\s+(?:öffnen|anzeigen|einblenden)$/.test(k)){zeigeLeiste();return sage("Steuerleiste unten eingeblendet, Sir.")}
+  if(/^(?:versteck|verberge|blende aus|ausblenden|hide)\b.*\b(?:leiste(?: unten)?|untere leiste|steuerleiste|toolbar|controls|bottom bar)\b.*$/.test(k)||/^(?:die )?(?:untere? )?(?:steuer)?leiste(?: unten)?\s+(?:verstecken|verbergen|ausblenden)$/.test(k)){versteckeLeiste();return sage("Steuerleiste ausgeblendet, Sir.")}
   if(/^(hör auf zuzuhören|beende sprachsteuerung|deaktiviere hey jarvis|stop listening|turn off wake word)$/.test(k)){$("wake").checked=false;if(rec)rec.abort();zeigeLeiste();return sage("Sprachsteuerung beendet.")}
   if(/^(iron ?man|wächter|hologramm)$|(öffne|zeig).*(hologramm|wächter|iron ?man)/.test(k)){zeige("holo");return sage("Wächter-Hologramm ist geöffnet.")}
   if(/(öffne|zeig).*kalender/.test(k)){zeige("kal");return sage("Kalender geöffnet.");}
