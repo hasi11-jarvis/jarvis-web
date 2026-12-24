@@ -173,6 +173,9 @@ button:active{background:#46e0d0;color:#02090e}
 .webview{width:100%;height:min(56vh,520px);min-height:240px;background:#061a24}
 #webnote{box-sizing:border-box;width:100%;min-height:220px;resize:vertical;background:#061a24;color:#d8f4ff}
 #webfallback{display:block;margin-top:8px;color:#46e0d0;overflow-wrap:anywhere}
+#dialog{box-sizing:border-box;width:100%;height:min(48vh,420px);min-height:180px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;background:#031018;border:1px solid #46e0d044;padding:10px;font:13px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace}
+#dialog .speaker{color:#46e0d0;font-weight:700}
+#dialog p{margin:0 0 10px}
 #topbar{
   position:fixed;z-index:1001;top:10px;left:50%;transform:translateX(-50%);
   display:flex;align-items:center;justify-content:center;gap:12px;
@@ -197,6 +200,7 @@ button:active{background:#46e0d0;color:#02090e}
 <section class="f" id="yt" style="left:20px;top:170px"><h2>YOUTUBE<span>✕</span></h2><div><input id="ytl" placeholder="Video-Link einfügen" style="width:90%"><iframe id="ytf" height="150" allow="autoplay;encrypted-media;fullscreen"></iframe></div></section>
 <section class="f" id="web" style="left:55px;top:120px"><h2 id="webtitle">WEBSEITE<span>✕</span></h2><div><iframe class="webview" id="webframe" title="Webseite" referrerpolicy="no-referrer" loading="lazy"></iframe><a id="webfallback" target="_blank" rel="noopener noreferrer">Falls die Seite nicht eingebettet werden kann: in neuem Tab öffnen</a></div></section>
 <section class="f" id="notizen" style="left:45px;top:110px"><h2>NOTIZEN<span>✕</span></h2><div><textarea id="webnote" placeholder="Deine Notizen …"></textarea></div></section>
+<section class="f" id="gespraech" style="left:35px;top:75px"><h2>GESPRÄCH<span>✕</span></h2><div id="dialog" aria-live="polite"></div></section>
 <section class="f" id="ein" style="left:40px;top:60px"><h2>EINSTELLUNGEN<span>✕</span></h2><div>
 <input id="key" type="password" placeholder="API-Schlüssel" style="width:90%">
 <p><button id="save">Schlüssel speichern</button> <span id="kstat"></span></p>
@@ -206,7 +210,7 @@ button:active{background:#46e0d0;color:#02090e}
 <label><input type="checkbox" id="wake"> Dauerhaft auf „Hey Jarvis“ hören</label></div></section>
 <video id="cam" playsinline muted></video><div id="punkt"></div>
 <div id="unten"><div id="log">Speichere zuerst deinen Schlüssel unter ⚙️.</div>
-<button id="mic">Zuhören</button><button id="stop">Stopp</button><button data-w="kal">📅</button><button data-w="holo">🤖</button><button data-w="yt">▶️</button><button data-w="notizen">📝</button><button data-w="ein">⚙️</button>
+<button id="mic">Zuhören</button><button id="stop">Stopp</button><button data-w="kal">📅</button><button data-w="holo">🤖</button><button data-w="yt">▶️</button><button data-w="notizen">📝</button><button data-w="gespraech">💬</button><button data-w="ein">⚙️</button>
 <input id="txt" placeholder="Frag Jarvis"><button id="send">Senden</button></div>
 <script>
 const $=id=>document.getElementById(id);
@@ -215,6 +219,12 @@ let handActive=false,handTask=null,handStream=null;
 try{$("webnote").value=localStorage.jarvisNotes||""}catch(e){}
 function speichereNotizen(){try{localStorage.jarvisNotes=$("webnote").value}catch(e){$("log").textContent="Notizen konnten nicht gespeichert werden."}}
 $("webnote").addEventListener("input",speichereNotizen);
+function dialogEintrag(wer,text){
+  const p=document.createElement("p"),s=document.createElement("span");
+  s.className="speaker";s.textContent=wer+": ";
+  p.append(s,document.createTextNode(text));
+  $("dialog").append(p);$("dialog").scrollTop=$("dialog").scrollHeight;
+}
 function aktualisiereUhr(){ $("clock").textContent=new Intl.DateTimeFormat("de-DE",{dateStyle:"medium",timeStyle:"medium"}).format(new Date())}
 aktualisiereUhr();setInterval(aktualisiereUhr,1000);
 try{termine=JSON.parse(localStorage.termine||"[]")}catch(e){}
@@ -240,6 +250,7 @@ function kalender(){
 kalender();
 function sage(text){
   $("log").textContent=text;speechSynthesis.cancel();
+  dialogEintrag("JARVIS",text);
   const u=new SpeechSynthesisUtterance(text),v=speechSynthesis.getVoices(),lang=aktuelleSprache().toLowerCase();
   const passende=v.filter(x=>x.lang.toLowerCase().startsWith(lang.split("-")[0]));
   const maennlicheNamen=["Viktor","Markus","Martin","Yannick","Rocko","Reed","Eddy","David","Daniel","James","George","Thomas","Alex","Mark","Fred","Oliver","Jorge","Pierre","Nicolas","Diego","Yuri"];
@@ -318,6 +329,9 @@ async function frage(verlauf){
 async function befehl(q){
   q=q.trim().replace(/[.!?]+$/,"");if(!q)return;
   const k=q.toLowerCase();
+  dialogEintrag("SIR",q);
+  if(/^(öffne|zeig|zeige|starte).*(gespräch|unterhaltung|transkript|verlauf|dialogfenster)/.test(k)){zeige("gespraech");return sage("Gesprächsfenster geöffnet, Sir.")}
+  if(/^(schließe|schliess|versteck|verberge).*(gespräch|unterhaltung|transkript|verlauf|dialogfenster)/.test(k)){$("gespraech").style.display="none";return sage("Gesprächsfenster geschlossen, Sir.")}
   if(/^(öffne|zeig|zeige|starte).*(notiz|textfenster|schreibfenster)/.test(k)){zeige("notizen");return sage("Notizfenster geöffnet.")}
   if(/^(schließe|schliess|versteck|verberge).*(notiz|textfenster|schreibfenster)/.test(k)){ $("notizen").style.display="none";return sage("Notizfenster geschlossen.")}
   if(/^(öffne|zeig|zeige|starte).*(wetter|weather)/.test(k)){
