@@ -196,7 +196,7 @@ button:active{background:#46e0d0;color:#02090e}
 #aktion a{padding:16px 22px;background:#46e0d0;color:#02090e;font-weight:700;text-decoration:none;border-radius:4px}
 #aktion button{padding:14px}
 </style></head><body>
-<div id="topbar" aria-label="Jarvis-Version, Datum und Uhrzeit"><span>JARVIS</span><span class="version">v1.6.0</span><span class="clock" id="clock"></span></div>
+<div id="topbar" aria-label="Jarvis-Version, Datum und Uhrzeit"><span>JARVIS</span><span class="version">v1.6.1</span><span class="clock" id="clock"></span></div>
 <section class="f" id="jarvis" style="left:10px;top:clamp(14px,calc(50vh - 240px),38vh);display:block"><h2>JARVIS<span>✕</span></h2><div><canvas id="kugel" width="500" height="500"></canvas></div></section>
 <section class="f" id="holo" style="left:60px;top:90px"><h2>WÄCHTER<span>✕</span></h2><div><canvas id="bot" width="500" height="600"></canvas></div></section>
 <section class="f" id="kal" style="left:30px;top:130px"><h2>KALENDER<span>✕</span></h2><div id="termine"></div></section>
@@ -425,7 +425,8 @@ async function post(url,headers,body){
   }
   return r.json();
 }
-const istMistral=k=>/^[A-Za-z0-9]{32}$/.test(k);
+const istMistral=k=>!/^(AIza|AQ\.|sk-|gsk_)/.test(k);
+const anbieter=k=>istMistral(k)?"Mistral":k.startsWith("sk-ant-")?"Anthropic":k.startsWith("sk-")?"OpenAI":k.startsWith("gsk_")?"Groq":"Gemini";
 async function mistral(k,system,verlauf){
   const kopf={Authorization:"Bearer "+k};
   try{
@@ -565,8 +566,8 @@ $("stop").onclick=()=>{$("wake").checked=false;if(rec)rec.abort();stille();zeige
 $("send").onclick=()=>{wecke();befehl($("txt").value);$("txt").value=""};
 $("txt").onkeydown=e=>{if(e.key==="Enter")$("send").click()};
 const melde=t=>{$("kstat").textContent=t;$("log").textContent=t};
-$("save").onclick=()=>{const w=$("key").value.trim();if(!w)return melde("Bitte zuerst den Schlüssel ins Feld einfügen.");try{localStorage.jkey=w;$("key").value="";melde("Gespeichert")}catch(e){melde("Speichern blockiert. Privates Surfen ausschalten.")}};
-if(lies()){$("kstat").textContent="Gespeichert";$("log").textContent="Bereit.";startLeisteTimer()}
+$("save").onclick=()=>{const w=$("key").value.replace(/[\s"']/g,"");if(!w)return melde("Bitte zuerst den Schlüssel ins Feld einfügen.");try{localStorage.jkey=w;$("key").value="";melde("Gespeichert: "+anbieter(w))}catch(e){melde("Speichern blockiert. Privates Surfen ausschalten.")}};
+if(lies()){$("kstat").textContent="Gespeichert: "+anbieter(lies());$("log").textContent="Bereit.";startLeisteTimer()}
 $("unten").addEventListener("pointerdown",startLeisteTimer);
 $("txt").addEventListener("input",startLeisteTimer);
 $("ytl").onchange=e=>{const m=e.target.value.match(/(?:v=|youtu\.be\/|shorts\/)([\w-]{11})/);if(m)$("ytf").src="https://www.youtube.com/embed/"+m[1]+"?playsinline=1"};
