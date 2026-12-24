@@ -173,7 +173,24 @@ button:active{background:#46e0d0;color:#02090e}
 .webview{width:100%;height:min(56vh,520px);min-height:240px;background:#061a24}
 #webnote{box-sizing:border-box;width:100%;min-height:220px;resize:vertical;background:#061a24;color:#d8f4ff}
 #webfallback{display:block;margin-top:8px;color:#46e0d0;overflow-wrap:anywhere}
+#topbar{
+  position:fixed;z-index:1001;top:10px;left:50%;transform:translateX(-50%);
+  display:flex;align-items:center;justify-content:center;gap:12px;
+  width:max-content;max-width:calc(100vw - 24px);box-sizing:border-box;
+  padding:7px 12px;border:1px solid #46e0d055;
+  background:linear-gradient(100deg,#061721dd,#0a2835dd,#061721dd);
+  color:#9ff6ee;box-shadow:0 0 16px #46e0d018,inset 0 0 12px #46e0d00d;
+  font:10px/1.2 ui-monospace,SFMono-Regular,Menlo,monospace;
+  letter-spacing:.12em;text-transform:uppercase;white-space:nowrap;
+  backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);
+}
+#topbar .version{color:#46e0d0}
+#topbar .clock{color:#d8f4ff;font-variant-numeric:tabular-nums;letter-spacing:.04em}
+@media(max-width:520px){
+  #topbar{top:6px;gap:8px;padding:6px 9px;font-size:9px;letter-spacing:.08em}
+}
 </style></head><body>
+<div id="topbar" aria-label="Jarvis-Version, Datum und Uhrzeit"><span>JARVIS</span><span class="version">v1.1.0</span><span class="clock" id="clock"></span></div>
 <section class="f" id="jarvis" style="left:10px;top:clamp(14px,calc(50vh - 240px),38vh);display:block"><h2>JARVIS<span>✕</span></h2><div><canvas id="kugel" width="500" height="500"></canvas></div></section>
 <section class="f" id="holo" style="left:60px;top:90px"><h2>WÄCHTER<span>✕</span></h2><div><canvas id="bot" width="500" height="600"></canvas></div></section>
 <section class="f" id="kal" style="left:30px;top:130px"><h2>KALENDER<span>✕</span></h2><div id="termine"></div></section>
@@ -198,6 +215,8 @@ let handActive=false,handTask=null,handStream=null;
 try{$("webnote").value=localStorage.jarvisNotes||""}catch(e){}
 function speichereNotizen(){try{localStorage.jarvisNotes=$("webnote").value}catch(e){$("log").textContent="Notizen konnten nicht gespeichert werden."}}
 $("webnote").addEventListener("input",speichereNotizen);
+function aktualisiereUhr(){ $("clock").textContent=new Intl.DateTimeFormat("de-DE",{dateStyle:"medium",timeStyle:"medium"}).format(new Date())}
+aktualisiereUhr();setInterval(aktualisiereUhr,1000);
 try{termine=JSON.parse(localStorage.termine||"[]")}catch(e){}
 function zeige(id){const f=$(id);f.style.display="block";f.style.zIndex=++z}
 function zeigeLeiste(){document.body.classList.remove("leiste-aus")}
@@ -389,45 +408,26 @@ $("hand").onclick=async()=>{
     handTask=await HandLandmarker.createFromOptions(await FilesetResolver.forVisionTasks(u+"/wasm"),{baseOptions:{modelAssetPath:"https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task"},runningMode:"VIDEO",numHands:1});
     const v=$("cam");handStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:"user"}});v.srcObject=handStream;v.style.display="block";await v.play();
     handActive=true;$("hand").textContent="Handsteuerung stoppen";
-    $("log").textContent="Zeigefinger: zeigen. Zeige+Mittelfinger: auswählen. Offene Hand: Fenster schließen. Faust: Handsteuerung beenden.";
-    let griff,zu=false,alt=-1,ziel,auswahlGeklemmt=false,offeneHandVorher=false;
+    $("log").textContent="Faust = antippen. Daumen an Zeigefinger = Fenster greifen. Handsteuerung stoppen = Kamera aus.";
+    let griff,zu=false,alt=-1,faustVorher=false,ziel;
     (function los(){
       if(!handActive)return;
       if(v.currentTime!==alt){alt=v.currentTime;
         const l=handTask.detectForVideo(v,performance.now()).landmarks[0],p=$("punkt");p.style.display=l?"block":"none";
         if(l){
-          const cl=n=>Math.min(1,Math.max(0,(n-.15)/.7)),x=cl(1-l[8].x)*(innerWidth-1),y=cl(l[8].y)*(innerHeight-1);
+          const cl=n=>Math.min(1,Math.max(0,(n-.15)/.7)),x=cl(1-l[5].x)*(innerWidth-1),y=cl(l[5].y)*(innerHeight-1);
           const ab=(i,j)=>Math.hypot((l[i].x-l[j].x)*v.videoWidth,(l[i].y-l[j].y)*v.videoHeight);
-          const gebeugt=i=>ab(0,i)<ab(0,i-2)*1.12;
-          const zeigefingerOben=!gebeugt(8),gebeugteRest=[12,16,20].filter(gebeugt).length;
-          const faust=gebeugt(8)&&gebeugteRest>=2;
-          if(faust){
-            stopHandsteuerung("Faust erkannt – Kamera und Handsteuerung ausgeschaltet.");
-            return;
-          }
-          const offeneHand=!gebeugt(8)&&gebeugteRest===0;
-          if(offeneHand&&!offeneHandVorher){
-            document.querySelectorAll(".f:not(#jarvis)").forEach(f=>f.style.display="none");
-            griff=null;auswahlGeklemmt=false;
-            $("log").textContent="Fenster geschlossen.";
-          }
-          offeneHandVorher=offeneHand;
-          if(offeneHand)auswahlGeklemmt=false;
-          const zeigen=zeigefingerOben&&gebeugteRest>=2;
-          const zusammen=zeigen&&ab(8,12)<(auswahlGeklemmt?34:22);
-          const k=zeigen?document.elementFromPoint(x,y)?.closest("button,input,h2 span,a,canvas#kugel"):null;
+          const faust=[8,12,16,20].filter(i=>ab(0,i)<ab(0,i-2)*1.05).length===4;
+          const greifen=!faust&&Math.hypot(l[4].x-l[8].x,l[4].y-l[8].y)<(zu?.09:.05);
+          const k=document.elementFromPoint(x,y)?.closest("button,input,h2 span,a,canvas#kugel");
           if(ziel!==k){if(ziel)ziel.style.outline="";ziel=k;if(k)k.style.outline="3px solid #ffc477"}
-          if(zusammen&&!auswahlGeklemmt&&k){
-            if(k.matches("input:not([type=checkbox])"))k.focus();
-            else k.click();
-            auswahlGeklemmt=true;
-          }
-          const greifen=zeigen&&Math.hypot(l[4].x-l[8].x,l[4].y-l[8].y)<(zu?.09:.05);
-          p.style.left=x+"px";p.style.top=y+"px";p.style.background=zusammen?"#ffc477":zeigen?"#46e0d0":"";
+          if(faust&&!faustVorher&&k){if(k.matches("input:not([type=checkbox])"))k.focus();else k.click()}
+          faustVorher=faust;
+          p.style.left=x+"px";p.style.top=y+"px";p.style.background=greifen?"#ffc477":"";
           if(greifen&&!zu){const f=document.elementFromPoint(x,y)?.closest(".f");if(f){griff=[f,x-f.offsetLeft,y-f.offsetTop];f.style.zIndex=++z}}
           if(greifen&&griff){griff[0].style.left=x-griff[1]+"px";griff[0].style.top=y-griff[2]+"px"}
           if(!greifen)griff=null;zu=greifen;
-        }else{griff=null;zu=false;auswahlGeklemmt=false;offeneHandVorher=false}
+        }else{griff=null;zu=false;faustVorher=false}
       }
       if(handActive)requestAnimationFrame(los);
     })();
