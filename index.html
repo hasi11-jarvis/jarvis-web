@@ -170,11 +170,16 @@ button:active{background:#46e0d0;color:#02090e}
   #unten #txt{flex-basis:190px;min-height:30px;padding:4px 8px}
   #log{font-size:10px;padding:4px 7px}
 }
+.webview{width:100%;height:min(56vh,520px);min-height:240px;background:#061a24}
+#webnote{box-sizing:border-box;width:100%;min-height:220px;resize:vertical;background:#061a24;color:#d8f4ff}
+#webfallback{display:block;margin-top:8px;color:#46e0d0;overflow-wrap:anywhere}
 </style></head><body>
 <section class="f" id="jarvis" style="left:10px;top:clamp(14px,calc(50vh - 240px),38vh);display:block"><h2>JARVIS<span>✕</span></h2><div><canvas id="kugel" width="500" height="500"></canvas></div></section>
 <section class="f" id="holo" style="left:60px;top:90px"><h2>WÄCHTER<span>✕</span></h2><div><canvas id="bot" width="500" height="600"></canvas></div></section>
 <section class="f" id="kal" style="left:30px;top:130px"><h2>KALENDER<span>✕</span></h2><div id="termine"></div></section>
 <section class="f" id="yt" style="left:20px;top:170px"><h2>YOUTUBE<span>✕</span></h2><div><input id="ytl" placeholder="Video-Link einfügen" style="width:90%"><iframe id="ytf" height="150" allow="autoplay;encrypted-media;fullscreen"></iframe></div></section>
+<section class="f" id="web" style="left:55px;top:120px"><h2 id="webtitle">WEBSEITE<span>✕</span></h2><div><iframe class="webview" id="webframe" title="Webseite" referrerpolicy="no-referrer" loading="lazy"></iframe><a id="webfallback" target="_blank" rel="noopener noreferrer">Falls die Seite nicht eingebettet werden kann: in neuem Tab öffnen</a></div></section>
+<section class="f" id="notizen" style="left:45px;top:110px"><h2>NOTIZEN<span>✕</span></h2><div><textarea id="webnote" placeholder="Deine Notizen …"></textarea></div></section>
 <section class="f" id="ein" style="left:40px;top:60px"><h2>EINSTELLUNGEN<span>✕</span></h2><div>
 <input id="key" type="password" placeholder="API-Schlüssel" style="width:90%">
 <p><button id="save">Schlüssel speichern</button> <span id="kstat"></span></p>
@@ -184,12 +189,15 @@ button:active{background:#46e0d0;color:#02090e}
 <label><input type="checkbox" id="wake"> Dauerhaft auf „Hey Jarvis“ hören</label></div></section>
 <video id="cam" playsinline muted></video><div id="punkt"></div>
 <div id="unten"><div id="log">Speichere zuerst deinen Schlüssel unter ⚙️.</div>
-<button id="mic">Zuhören</button><button id="stop">Stopp</button><button data-w="kal">📅</button><button data-w="holo">🤖</button><button data-w="yt">▶️</button><button data-w="ein">⚙️</button>
+<button id="mic">Zuhören</button><button id="stop">Stopp</button><button data-w="kal">📅</button><button data-w="holo">🤖</button><button data-w="yt">▶️</button><button data-w="notizen">📝</button><button data-w="ein">⚙️</button>
 <input id="txt" placeholder="Frag Jarvis"><button id="send">Senden</button></div>
 <script>
 const $=id=>document.getElementById(id);
 let z=1,verlauf=[],termine=[],rec,sprich=false;
 let handActive=false,handTask=null,handStream=null;
+try{$("webnote").value=localStorage.jarvisNotes||""}catch(e){}
+function speichereNotizen(){try{localStorage.jarvisNotes=$("webnote").value}catch(e){$("log").textContent="Notizen konnten nicht gespeichert werden."}}
+$("webnote").addEventListener("input",speichereNotizen);
 try{termine=JSON.parse(localStorage.termine||"[]")}catch(e){}
 function zeige(id){const f=$(id);f.style.display="block";f.style.zIndex=++z}
 function zeigeLeiste(){document.body.classList.remove("leiste-aus")}
@@ -244,7 +252,16 @@ $("stimme").onchange=e=>{try{localStorage.stimme=e.target.value}catch(x){}sage("
 addEventListener("pointerdown",()=>wecke(),{once:true});
 const apps={youtube:"youtube://","you tube":"youtube://","google maps":"comgooglemaps://","apple maps":"maps://",maps:"maps://",karten:"maps://",whatsapp:"whatsapp://",telegram:"tg://",signal:"sgnl://",spotify:"spotify://","apple music":"music://",instagram:"instagram://app",facebook:"fb://",messenger:"fb-messenger://",tiktok:"https://www.tiktok.com",netflix:"nflx://","prime video":"aiv://","disney plus":"disneyplus://",facetime:"facetime://",telefon:"tel:",phone:"tel:",nachrichten:"sms:",messages:"sms:",mail:"mailto:",email:"mailto:",kalender:"calshow://",calendar:"calshow://","app store":"itms-apps://",google:"https://www.google.com"};
 function oeffne(url,name){
-  if(!/^(https|youtube|comgooglemaps|maps|whatsapp|tg|sgnl|spotify|music|instagram|fb|fb-messenger|nflx|aiv|disneyplus|facetime|calshow|itms-apps|tel|sms|mailto):/.test(url))return;
+  if(/^https:\/\//i.test(url)){
+    const parsed=new URL(url);
+    if(parsed.username||parsed.password)return;
+    const frame=$("webframe"),fallback=$("webfallback");
+    frame.src=parsed.href;fallback.href=parsed.href;
+    $("webtitle").firstChild.textContent=(name||"WEBSEITE").toUpperCase();
+    zeige("web");
+    return;
+  }
+  if(!/^(youtube|comgooglemaps|maps|whatsapp|tg|sgnl|spotify|music|instagram|fb|fb-messenger|nflx|aiv|disneyplus|facetime|calshow|itms-apps|tel|sms|mailto):/.test(url))return;
   const a=document.createElement("a");a.href=url;a.textContent=" "+name+" öffnen";a.target="_blank";
   $("log").append(a);location.href=url;
 }
@@ -268,9 +285,10 @@ async function post(url,headers,body){
 }
 async function frage(verlauf){
   const k=lies();if(!k)return{antwort:"Bitte zuerst den API-Schlüssel in den Einstellungen speichern."};
-  const system="You are Jarvis. Reply briefly in the same language as the user's message. Local time: "+new Date().toLocaleString(aktuelleSprache(),{dateStyle:"full",timeStyle:"short"})+'. Return only JSON: {"antwort":"...","termin":null,"url":null}. For a calendar event, set termin={"titel":"...","start":"YYYY-MM-DDTHH:MM"}. For an app or website request, set url to a suitable https URL only.';
+  const system="You are Jarvis. Reply briefly in the same language as the user's message. Local time: "+new Date().toLocaleString(aktuelleSprache(),{dateStyle:"full",timeStyle:"short"})+'. Return only JSON: {"antwort":"...","termin":null,"url":null}. For a calendar event, set termin={"titel":"...","start":"YYYY-MM-DDTHH:MM"}. For a request to show a website or weather, set url to a relevant https URL so it can be shown in the in-app web window. Never claim to have live weather or web-search data unless supplied by a tool.';
   let t;
   if(k.startsWith("sk-ant-")){const d=await post("https://api.anthropic.com/v1/messages",{"x-api-key":k,"anthropic-version":"2023-06-01","anthropic-dangerous-direct-browser-access":"true"},{model:"claude-haiku-5-5",max_tokens:1500,system,messages:verlauf,tools:[{type:"web_search_20250305",name:"web_search",max_uses:3}]});t=d.content.map(c=>c.type==="text"?c.text:"").join("")}
+  else if(k.startsWith("gsk_")){const d=await post("https://api.groq.com/openai/v1/chat/completions",{Authorization:"Bearer "+k},{model:"llama-3.3-70b-versatile",messages:[{role:"system",content:system},...verlauf],response_format:{type:"json_object"},max_tokens:1500});t=d.choices?.[0]?.message?.content||""}
   else if(k.startsWith("sk-")){const d=await post("https://api.openai.com/v1/responses",{Authorization:"Bearer "+k},{model:"gpt-6-luna",instructions:system,input:verlauf,tools:[{type:"web_search"}]});t=d.output.filter(o=>o.type==="message").flatMap(o=>o.content).map(c=>c.text||"").join("")}
   else{const d=await post("https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-latest:generateContent",{"x-goog-api-key":k},{system_instruction:{parts:[{text:system}]},contents:verlauf.map(m=>({role:m.role==="assistant"?"model":"user",parts:[{text:m.content}]})),tools:[{google_search:{}}]});t=d.candidates[0].content.parts.map(p=>p.text||"").join("")}
   try{return JSON.parse(t.slice(t.indexOf("{"),t.lastIndexOf("}")+1))}catch(e){return{antwort:t}}
@@ -278,6 +296,15 @@ async function frage(verlauf){
 async function befehl(q){
   q=q.trim().replace(/[.!?]+$/,"");if(!q)return;
   const k=q.toLowerCase();
+  if(/^(öffne|zeig|zeige|starte).*(notiz|textfenster|schreibfenster)/.test(k)){zeige("notizen");return sage("Notizfenster geöffnet.")}
+  if(/^(schließe|schliess|versteck|verberge).*(notiz|textfenster|schreibfenster)/.test(k)){ $("notizen").style.display="none";return sage("Notizfenster geschlossen.")}
+  if(/^(öffne|zeig|zeige|starte).*(wetter|weather)/.test(k)){
+    const ort=q.replace(/^(öffne|zeig|zeige|starte)\s+/i,"").replace(/(wetter|weather)/ig,"").trim();
+    const wetterOrt=ort?encodeURIComponent(ort):"";
+    oeffne("https://wttr.in/"+wetterOrt+"?M","Wetter");
+    return sage(ort?"Wetterfenster für "+ort+" geöffnet.":"Wetterfenster geöffnet.");
+  }
+  if(/^(öffne|zeig|zeige|starte).*(webseite|website|internetfenster|browserfenster)/.test(k)){zeige("web");return sage("Webfenster geöffnet.")}
   if(/^(zeig|zeige|öffne|blende ein|show|display).*(leiste|steuerleiste|toolbar|controls|bar)$/.test(k)){zeigeLeiste();return sage("Steuerleiste eingeblendet.")}
   if(/^(versteck|verberge|blende aus|hide).*(leiste|steuerleiste|toolbar|controls|bar)$/.test(k)){versteckeLeiste();return sage("Steuerleiste ausgeblendet.")}
   if(/^(hör auf zuzuhören|beende sprachsteuerung|deaktiviere hey jarvis|stop listening|turn off wake word)$/.test(k)){$("wake").checked=false;if(rec)rec.abort();zeigeLeiste();return sage("Sprachsteuerung beendet.")}
@@ -359,8 +386,8 @@ $("hand").onclick=async()=>{
     handTask=await HandLandmarker.createFromOptions(await FilesetResolver.forVisionTasks(u+"/wasm"),{baseOptions:{modelAssetPath:"https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task"},runningMode:"VIDEO",numHands:1});
     const v=$("cam");handStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:"user"}});v.srcObject=handStream;v.style.display="block";await v.play();
     handActive=true;$("hand").textContent="Handsteuerung stoppen";
-    $("log").textContent="Zeige+Mittelfinger: auswählen. Faust: Kamera aus. Daumen+Zeigefinger: Fenster greifen.";
-    let griff,zu=false,alt=-1,ziel,auswahlGeklemmt=false;
+    $("log").textContent="Zeigefinger: zeigen. Zeige+Mittelfinger: auswählen. Offene Hand: Fenster schließen. Faust: Handsteuerung beenden.";
+    let griff,zu=false,alt=-1,ziel,auswahlGeklemmt=false,offeneHandVorher=false;
     (function los(){
       if(!handActive)return;
       if(v.currentTime!==alt){alt=v.currentTime;
@@ -368,26 +395,36 @@ $("hand").onclick=async()=>{
         if(l){
           const cl=n=>Math.min(1,Math.max(0,(n-.15)/.7)),x=cl(1-l[8].x)*(innerWidth-1),y=cl(l[8].y)*(innerHeight-1);
           const ab=(i,j)=>Math.hypot((l[i].x-l[j].x)*v.videoWidth,(l[i].y-l[j].y)*v.videoHeight);
-          const gebeugteFinger=[8,12,16,20].filter(i=>ab(0,i)<ab(0,i-2)*1.12).length;
-          if(gebeugteFinger>=3){
+          const gebeugt=i=>ab(0,i)<ab(0,i-2)*1.12;
+          const zeigefingerOben=!gebeugt(8),gebeugteRest=[12,16,20].filter(gebeugt).length;
+          const faust=gebeugt(8)&&gebeugteRest>=2;
+          if(faust){
             stopHandsteuerung("Faust erkannt – Kamera und Handsteuerung ausgeschaltet.");
             return;
           }
-          const offeneHand=gebeugteFinger===0;
+          const offeneHand=!gebeugt(8)&&gebeugteRest===0;
+          if(offeneHand&&!offeneHandVorher){
+            document.querySelectorAll(".f:not(#jarvis)").forEach(f=>f.style.display="none");
+            griff=null;auswahlGeklemmt=false;
+            $("log").textContent="Fenster geschlossen.";
+          }
+          offeneHandVorher=offeneHand;
           if(offeneHand)auswahlGeklemmt=false;
-          const zusammen=ab(8,12)<(auswahlGeklemmt?34:22),k=document.elementFromPoint(x,y)?.closest("button,input,h2 span,a,canvas#kugel");
+          const zeigen=zeigefingerOben&&gebeugteRest>=2;
+          const zusammen=zeigen&&ab(8,12)<(auswahlGeklemmt?34:22);
+          const k=zeigen?document.elementFromPoint(x,y)?.closest("button,input,h2 span,a,canvas#kugel"):null;
           if(ziel!==k){if(ziel)ziel.style.outline="";ziel=k;if(k)k.style.outline="3px solid #ffc477"}
           if(zusammen&&!auswahlGeklemmt&&k){
             if(k.matches("input:not([type=checkbox])"))k.focus();
             else k.click();
             auswahlGeklemmt=true;
           }
-          const greifen=!zusammen&&Math.hypot(l[4].x-l[8].x,l[4].y-l[8].y)<(zu?.09:.05);
-          p.style.left=x+"px";p.style.top=y+"px";p.style.background=zusammen?"#ffc477":greifen?"#46e0d0":"";
+          const greifen=zeigen&&Math.hypot(l[4].x-l[8].x,l[4].y-l[8].y)<(zu?.09:.05);
+          p.style.left=x+"px";p.style.top=y+"px";p.style.background=zusammen?"#ffc477":zeigen?"#46e0d0":"";
           if(greifen&&!zu){const f=document.elementFromPoint(x,y)?.closest(".f");if(f){griff=[f,x-f.offsetLeft,y-f.offsetTop];f.style.zIndex=++z}}
           if(greifen&&griff){griff[0].style.left=x-griff[1]+"px";griff[0].style.top=y-griff[2]+"px"}
           if(!greifen)griff=null;zu=greifen;
-        }else{griff=null;zu=false;auswahlGeklemmt=false}
+        }else{griff=null;zu=false;auswahlGeklemmt=false;offeneHandVorher=false}
       }
       if(handActive)requestAnimationFrame(los);
     })();
