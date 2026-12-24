@@ -244,7 +244,7 @@ function sage(text){
   const passende=v.filter(x=>x.lang.toLowerCase().startsWith(lang.split("-")[0]));
   const maennlicheNamen=["Viktor","Markus","Martin","Yannick","Rocko","Reed","Eddy","David","Daniel","James","George","Thomas","Alex","Mark","Fred","Oliver","Jorge","Pierre","Nicolas","Diego","Yuri"];
   const ausgewaehlt=v.find(x=>`${x.name}|${x.lang}`===$("stimme").value);
-  u.lang=ausgewaehlt?.lang||aktuelleSprache();u.pitch=.32;u.rate=.84;
+  u.lang=ausgewaehlt?.lang||aktuelleSprache();u.pitch=.32;u.rate=.92;
   u.voice=ausgewaehlt||maennlicheNamen.map(n=>passende.find(x=>x.name.toLowerCase().includes(n.toLowerCase()))).find(Boolean)||passende[0]||v[0]||null;
   sprich=true;if(rec)rec.abort();
   u.onend=u.onerror=()=>{sprich=false;if($("wake").checked)hoere(true)};
@@ -307,7 +307,7 @@ async function post(url,headers,body){
 }
 async function frage(verlauf){
   const k=lies();if(!k)return{antwort:"Bitte zuerst den API-Schlüssel in den Einstellungen speichern."};
-  const system="You are Jarvis. Reply briefly in the same language as the user's message. Local time: "+new Date().toLocaleString(aktuelleSprache(),{dateStyle:"full",timeStyle:"short"})+'. Return only JSON: {"antwort":"...","termin":null,"url":null}. For a calendar event, set termin={"titel":"...","start":"YYYY-MM-DDTHH:MM"}. For a request to show a website or weather, set url to a relevant https URL so it can be shown in the in-app web window. Never claim to have live weather or web-search data unless supplied by a tool.';
+  const system="You are Jarvis. Reply briefly, naturally, and conversationally in the same language as the user's message. Address the user as “Sir” naturally once in every reply. Local time: "+new Date().toLocaleString(aktuelleSprache(),{dateStyle:"full",timeStyle:"short"})+'. Return only JSON: {"antwort":"...","termin":null,"url":null}. For a calendar event, set termin={"titel":"...","start":"YYYY-MM-DDTHH:MM"}. For a request to show a website or weather, set url to a relevant https URL so it can be shown in the in-app web window. Never claim to have live weather or web-search data unless supplied by a tool.';
   let t;
   if(k.startsWith("sk-ant-")){const d=await post("https://api.anthropic.com/v1/messages",{"x-api-key":k,"anthropic-version":"2023-06-01","anthropic-dangerous-direct-browser-access":"true"},{model:"claude-haiku-5-5",max_tokens:1500,system,messages:verlauf,tools:[{type:"web_search_20250305",name:"web_search",max_uses:3}]});t=d.content.map(c=>c.type==="text"?c.text:"").join("")}
   else if(k.startsWith("gsk_")){const d=await post("https://api.groq.com/openai/v1/chat/completions",{Authorization:"Bearer "+k},{model:"openai/gpt-oss-120b",messages:[{role:"system",content:system},...verlauf],response_format:{type:"json_object"},max_tokens:1500});t=d.choices?.[0]?.message?.content||""}
