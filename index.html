@@ -279,6 +279,9 @@ async function post(url,headers,body){
       const retry=r.headers.get("retry-after");
       throw Error("Fehler 429: Das API-Kontingent oder Ratenlimit des Anbieters ist erreicht. Bei wiederholtem Fehler Nutzung, Guthaben und Limit beim Anbieter prüfen."+(retry?" Retry-After: "+retry+" Sekunden.":"")+(detail?" Anbieterhinweis: "+detail:""));
     }
+    if(r.status===404){
+      throw Error("Fehler 404: Der API-Endpunkt oder das angeforderte Modell wurde beim Anbieter nicht gefunden."+(detail?" Anbieterhinweis: "+detail:""));
+    }
     throw Error("Der Anbieter meldet Fehler "+r.status+"."+(detail?" Anbieterhinweis: "+detail:" Prüfe Schlüssel, Modell und Anfrage."));
   }
   return r.json();
@@ -288,7 +291,7 @@ async function frage(verlauf){
   const system="You are Jarvis. Reply briefly in the same language as the user's message. Local time: "+new Date().toLocaleString(aktuelleSprache(),{dateStyle:"full",timeStyle:"short"})+'. Return only JSON: {"antwort":"...","termin":null,"url":null}. For a calendar event, set termin={"titel":"...","start":"YYYY-MM-DDTHH:MM"}. For a request to show a website or weather, set url to a relevant https URL so it can be shown in the in-app web window. Never claim to have live weather or web-search data unless supplied by a tool.';
   let t;
   if(k.startsWith("sk-ant-")){const d=await post("https://api.anthropic.com/v1/messages",{"x-api-key":k,"anthropic-version":"2023-06-01","anthropic-dangerous-direct-browser-access":"true"},{model:"claude-haiku-5-5",max_tokens:1500,system,messages:verlauf,tools:[{type:"web_search_20250305",name:"web_search",max_uses:3}]});t=d.content.map(c=>c.type==="text"?c.text:"").join("")}
-  else if(k.startsWith("gsk_")){const d=await post("https://api.groq.com/openai/v1/chat/completions",{Authorization:"Bearer "+k},{model:"llama-3.3-70b-versatile",messages:[{role:"system",content:system},...verlauf],response_format:{type:"json_object"},max_tokens:1500});t=d.choices?.[0]?.message?.content||""}
+  else if(k.startsWith("gsk_")){const d=await post("https://api.groq.com/openai/v1/chat/completions",{Authorization:"Bearer "+k},{model:"openai/gpt-oss-120b",messages:[{role:"system",content:system},...verlauf],response_format:{type:"json_object"},max_tokens:1500});t=d.choices?.[0]?.message?.content||""}
   else if(k.startsWith("sk-")){const d=await post("https://api.openai.com/v1/responses",{Authorization:"Bearer "+k},{model:"gpt-6-luna",instructions:system,input:verlauf,tools:[{type:"web_search"}]});t=d.output.filter(o=>o.type==="message").flatMap(o=>o.content).map(c=>c.text||"").join("")}
   else{const d=await post("https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-latest:generateContent",{"x-goog-api-key":k},{system_instruction:{parts:[{text:system}]},contents:verlauf.map(m=>({role:m.role==="assistant"?"model":"user",parts:[{text:m.content}]})),tools:[{google_search:{}}]});t=d.candidates[0].content.parts.map(p=>p.text||"").join("")}
   try{return JSON.parse(t.slice(t.indexOf("{"),t.lastIndexOf("}")+1))}catch(e){return{antwort:t}}
