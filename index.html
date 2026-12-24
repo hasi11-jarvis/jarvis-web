@@ -365,14 +365,39 @@ function hoere(dauer){
   if(!S){sage("Dieser Browser hat keine Spracherkennung. Bitte Safari nutzen.");return false}
   if(rec){rec.onend=null;rec.abort()}
   rec=new S();rec.lang=aktuelleSprache();rec.continuous=dauer;
-  rec.onresult=e=>{let t=e.results[e.results.length-1][0].transcript;
-    if(dauer){const m=t.match(/(?:hey|hi|hallo)[ ,]*(?:jarvis|dscharwis|jarwis)[ ,]*(.*)/i);if(!m)return;t=m[1]}
-    befehl(t)};
+  const erkannteTeile=[];
+  let letzterBefehl="";
+  rec.onresult=e=>{
+    for(let i=e.resultIndex;i<e.results.length;i++){
+      if(e.results[i].isFinal)erkannteTeile[i]=e.results[i][0].transcript;
+    }
+    const text=erkannteTeile.filter(Boolean).join(" ").replace(/\s+/g," ").trim();
+    if(!dauer){befehl(text);return}
+    const wake=/(?:hey|hi|hallo|okay|ok)[, ]*(?:jarvis|dscharwis|jarwis)\b\s*[:, -]*/ig;
+    let treffer,letzterTreffer;
+    while((treffer=wake.exec(text))!==null)letzterTreffer=treffer;
+    let kommando=letzterTreffer?text.slice(letzterTreffer.index+letzterTreffer[0].length).trim():"";
+    if(!kommando&&istLeistenOderTextfensterBefehl(text))kommando=text;
+    if(kommando&&kommando!==letzterBefehl){
+      letzterBefehl=kommando;
+      befehl(kommando);
+    }
+  };
   rec.onend=()=>{document.body.classList.remove("orb-listening");if($("wake").checked&&!sprich)setTimeout(()=>hoere(true),400)};
-  rec.onerror=e=>{document.body.classList.remove("orb-listening");if(e.error==="not-allowed"){$("wake").checked=false;zeigeLeiste();$("log").textContent="Erlaube Mikrofon und Diktierfunktion in den iPhone-Einstellungen."}};
+  rec.onerror=e=>{
+    document.body.classList.remove("orb-listening");
+    const meldungen={"not-allowed":"Erlaube Mikrofon und Spracherkennung in den iPhone-Einstellungen.","service-not-allowed":"Die Spracherkennung ist für diese Website nicht erlaubt.","language-not-supported":"Diese Spracherkennungssprache wird im Browser nicht unterstützt.","network":"Spracherkennung benötigt eine funktionierende Internetverbindung."};
+    if(e.error==="not-allowed"||e.error==="service-not-allowed")$("wake").checked=false;
+    if(meldungen[e.error]){zeigeLeiste();$("log").textContent=meldungen[e.error]}
+  };
   try{rec.start();document.body.classList.add("orb-listening");if(!dauer)$("log").textContent="Ich höre …"}
   catch(e){document.body.classList.remove("orb-listening");zeigeLeiste();$("log").textContent="Spracherkennung konnte nicht starten: "+e.message;return false}
   return true;
+}
+function istLeistenOderTextfensterBefehl(text){
+  const k=text.toLowerCase().replace(/[.,!?;:]/g," ").replace(/\s+/g," ").trim();
+  const aktion=/^(öffne|öffnen|zeig|zeige|starte|blende ein|einblenden|bring|hol|show|open|display|schließe|schliess|versteck|verberge|blende aus|ausblenden|hide|close)\b/;
+  return aktion.test(k)&&/(leiste|steuerleiste|toolbar|controls|bottom bar|textfeld|textfenster|gespräch|unterhaltung|transkript|verlauf|dialogfenster)/.test(k);
 }
 $("mic").onclick=()=>{wecke();hoere(false)};
 $("kugel").setAttribute("role","button");
