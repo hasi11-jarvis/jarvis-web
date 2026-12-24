@@ -196,7 +196,7 @@ button:active{background:#46e0d0;color:#02090e}
 #aktion a{padding:16px 22px;background:#46e0d0;color:#02090e;font-weight:700;text-decoration:none;border-radius:4px}
 #aktion button{padding:14px}
 </style></head><body>
-<div id="topbar" aria-label="Jarvis-Version, Datum und Uhrzeit"><span>JARVIS</span><span class="version">v1.2.0</span><span class="clock" id="clock"></span></div>
+<div id="topbar" aria-label="Jarvis-Version, Datum und Uhrzeit"><span>JARVIS</span><span class="version">v1.3.0</span><span class="clock" id="clock"></span></div>
 <section class="f" id="jarvis" style="left:10px;top:clamp(14px,calc(50vh - 240px),38vh);display:block"><h2>JARVIS<span>✕</span></h2><div><canvas id="kugel" width="500" height="500"></canvas></div></section>
 <section class="f" id="holo" style="left:60px;top:90px"><h2>WÄCHTER<span>✕</span></h2><div><canvas id="bot" width="500" height="600"></canvas></div></section>
 <section class="f" id="kal" style="left:30px;top:130px"><h2>KALENDER<span>✕</span></h2><div id="termine"></div></section>
@@ -273,9 +273,40 @@ function kalender(){
   try{localStorage.termine=JSON.stringify(termine)}catch(e){}
 }
 kalender();
+let audioCtx,quelle,sprachNr=0;
+function stille(){
+  sprachNr++;speechSynthesis.cancel();
+  if(quelle){quelle.onended=null;try{quelle.stop()}catch(e){}quelle=null}
+  sprich=false;
+}
+function fertig(nr){if(nr!==sprachNr)return;sprich=false;if($("wake").checked)hoere(true)}
 function sage(text){
-  $("log").textContent=text;speechSynthesis.cancel();
+  stille();$("log").textContent=text;
   dialogEintrag("JARVIS",text);
+  const wahl=$("stimme").value||"";
+  let key="";try{key=localStorage.jkey||""}catch(e){}
+  if(wahl.startsWith("gemini:")&&key&&!/^(sk-|gsk_)/.test(key)&&audioCtx)return geminiStimme(text,wahl.slice(7),key,sprachNr);
+  geraeteStimme(text,sprachNr);
+}
+async function geminiStimme(text,stimme,key,nr){
+  sprich=true;if(rec)rec.abort();
+  try{
+    const d=await post("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash-lite-tts:generateContent",{"x-goog-api-key":key},{
+      contents:[{role:"user",parts:[{text,speech_metadata:{style:"very deep low-pitched male voice, calm, composed, refined AI butler, measured pace"}}]}],
+      generationConfig:{responseModalities:["AUDIO"],speechConfig:{voiceConfig:{voice:stimme}}}});
+    const roh=atob(d.candidates[0].content.parts[0].inlineData.data);
+    const puffer=await audioCtx.decodeAudioData(Uint8Array.from(roh,c=>c.charCodeAt(0)).buffer);
+    if(nr!==sprachNr)return;
+    await audioCtx.resume();
+    quelle=audioCtx.createBufferSource();quelle.buffer=puffer;quelle.playbackRate.value=.92;
+    quelle.connect(audioCtx.destination);quelle.onended=()=>fertig(nr);quelle.start();
+  }catch(e){
+    if(nr!==sprachNr)return;
+    zeigeLeiste();geraeteStimme(text,nr);
+    $("log").textContent=text+" (Jarvis-Stimme nicht verfügbar: "+e.message+")";
+  }
+}
+function geraeteStimme(text,nr){
   const u=new SpeechSynthesisUtterance(text),v=speechSynthesis.getVoices(),lang=aktuelleSprache().toLowerCase();
   const passende=v.filter(x=>x.lang.toLowerCase().startsWith(lang.split("-")[0]));
   const maennlicheNamen=["Viktor","Markus","Martin","Yannick","Rocko","Reed","Eddy","David","Daniel","James","George","Thomas","Alex","Mark","Fred","Oliver","Jorge","Pierre","Nicolas","Diego","Yuri"];
@@ -283,7 +314,7 @@ function sage(text){
   u.lang=ausgewaehlt?.lang||aktuelleSprache();u.pitch=.32;u.rate=.92;
   u.voice=ausgewaehlt||maennlicheNamen.map(n=>passende.find(x=>x.name.toLowerCase().includes(n.toLowerCase()))).find(Boolean)||passende[0]||v[0]||null;
   sprich=true;if(rec)rec.abort();
-  u.onend=u.onerror=()=>{sprich=false;if($("wake").checked)hoere(true)};
+  u.onend=u.onerror=()=>fertig(nr);
   speechSynthesis.speak(u);
 }
 const sprachOptionen=[["Deutsch","de-DE"],["English (US)","en-US"],["English (UK)","en-GB"],["Español","es-ES"],["Español (Latinoamérica)","es-MX"],["Français","fr-FR"],["Italiano","it-IT"],["Português (Brasil)","pt-BR"],["Português","pt-PT"],["Русский","ru-RU"],["日本語","ja-JP"],["中文（简体）","zh-CN"],["中文（繁體）","zh-TW"],["한국어","ko-KR"],["العربية","ar-SA"],["हिन्दी","hi-IN"],["Nederlands","nl-NL"],["Polski","pl-PL"],["Türkçe","tr-TR"],["Svenska","sv-SE"],["Dansk","da-DK"],["Norsk","nb-NO"],["Suomi","fi-FI"],["Čeština","cs-CZ"],["Ελληνικά","el-GR"],["עברית","he-IL"],["Bahasa Indonesia","id-ID"],["ไทย","th-TH"],["Tiếng Việt","vi-VN"],["Українська","uk-UA"]];
@@ -296,14 +327,14 @@ function richteSprachenEin(){
 function stimmen(){
   const s=$("stimme"),voices=speechSynthesis.getVoices();let alt="";try{alt=localStorage.stimme||""}catch(e){}
   const options=voices.map(v=>new Option(`${v.name} (${v.lang})`,`${v.name}|${v.lang}`));
-  s.replaceChildren(new Option("Automatisch – tiefe Stimme",""),...options);
+  s.replaceChildren(new Option("Automatisch – tiefe Stimme",""),new Option("Jarvis – sehr tief, rau (Gemini)","gemini:Algenib"),new Option("Jarvis – tief, ruhig (Gemini)","gemini:Charon"),...options);
   if([...s.options].some(o=>o.value===alt))s.value=alt;
   else{const old=voices.find(v=>v.name===alt);if(old)s.value=`${old.name}|${old.lang}`}
 }
 richteSprachenEin();
 speechSynthesis.onvoiceschanged=stimmen;stimmen();
 $("sprache").onchange=e=>{try{localStorage.sprache=e.target.value}catch(x){}};
-$("stimme").onchange=e=>{try{localStorage.stimme=e.target.value}catch(x){}sage("Ich verwende jetzt die ausgewählte Stimme.")};
+$("stimme").onchange=e=>{try{localStorage.stimme=e.target.value}catch(x){}wecke();sage("Ich verwende jetzt die ausgewählte Stimme.")};
 addEventListener("pointerdown",()=>wecke(),{once:true});
 const apps={youtube:"youtube://","you tube":"youtube://","google maps":"comgooglemaps://","apple maps":"maps://",maps:"maps://",karten:"maps://",whatsapp:"whatsapp://",telegram:"tg://",signal:"sgnl://",spotify:"spotify://","apple music":"music://",instagram:"instagram://app",facebook:"fb://",messenger:"fb-messenger://",tiktok:"https://www.tiktok.com",netflix:"nflx://","prime video":"aiv://","disney plus":"disneyplus://",facetime:"facetime://",telefon:"tel:",phone:"tel:",nachrichten:"sms:",messages:"sms:",mail:"mailto:",email:"mailto:",kalender:"calshow://",calendar:"calshow://","app store":"itms-apps://",google:"https://www.google.com"};
 function oeffne(url,name){
@@ -447,7 +478,11 @@ async function befehl(q){
     if(d.url)oeffne(d.url,"Seite");
   }catch(e){verlauf.pop();sage(e.name==="TimeoutError"?"Keine Antwort nach 45 Sekunden. Prüfe das Internet und versuch es nochmal.":e.message)}
 }
-function wecke(){speechSynthesis.speak(new SpeechSynthesisUtterance(""))}
+function wecke(){
+  const A=window.AudioContext||window.webkitAudioContext;
+  if(A){audioCtx=audioCtx||new A();audioCtx.resume()}
+  speechSynthesis.speak(new SpeechSynthesisUtterance(""));
+}
 function hoere(dauer){
   const S=window.SpeechRecognition||window.webkitSpeechRecognition;
   if(!S){sage("Dieser Browser hat keine Spracherkennung. Bitte Safari nutzen.");return false}
@@ -487,15 +522,15 @@ function istLeistenOderTextfensterBefehl(text){
   const aktion=/^(öffne|öffnen|zeig|zeige|starte|blende ein|einblenden|bring|hol|show|open|display|schließe|schliess|versteck|verberge|blende aus|ausblenden|hide|close)\b/;
   return aktion.test(k)&&/(leiste|steuerleiste|toolbar|controls|bottom bar|textfeld|textfenster|gespräch|unterhaltung|transkript|verlauf|dialogfenster)/.test(k);
 }
-$("mic").onclick=()=>{wecke();hoere(false)};
+$("mic").onclick=()=>{stille();wecke();hoere(false)};
 $("kugel").setAttribute("role","button");
 $("kugel").setAttribute("tabindex","0");
 $("kugel").setAttribute("aria-label","Zum Sprechen tippen");
 $("kugel").title="Zum Sprechen tippen";
-$("kugel").onclick=()=>{wecke();hoere(false)};
-$("kugel").onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();wecke();hoere(false)}};
+$("kugel").onclick=()=>{stille();wecke();hoere(false)};
+$("kugel").onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();stille();wecke();hoere(false)}};
 $("wake").onchange=e=>{wecke();if(e.target.checked){if(hoere(true))versteckeLeiste();else e.target.checked=false}else{if(rec)rec.abort();zeigeLeiste()}};
-$("stop").onclick=()=>{$("wake").checked=false;if(rec)rec.abort();speechSynthesis.cancel();zeigeLeiste()};
+$("stop").onclick=()=>{$("wake").checked=false;if(rec)rec.abort();stille();zeigeLeiste()};
 $("send").onclick=()=>{wecke();befehl($("txt").value);$("txt").value=""};
 $("txt").onkeydown=e=>{if(e.key==="Enter")$("send").click()};
 const melde=t=>{$("kstat").textContent=t;$("log").textContent=t};
