@@ -196,7 +196,7 @@ button:active{background:#46e0d0;color:#02090e}
 #aktion a{padding:16px 22px;background:#46e0d0;color:#02090e;font-weight:700;text-decoration:none;border-radius:4px}
 #aktion button{padding:14px}
 </style></head><body>
-<div id="topbar" aria-label="Jarvis-Version, Datum und Uhrzeit"><span>JARVIS</span><span class="version">v1.7.0</span><span class="clock" id="clock"></span></div>
+<div id="topbar" aria-label="Jarvis-Version, Datum und Uhrzeit"><span>JARVIS</span><span class="version">v1.7.1</span><span class="clock" id="clock"></span></div>
 <section class="f" id="jarvis" style="left:10px;top:clamp(14px,calc(50vh - 240px),38vh);display:block"><h2>JARVIS<span>✕</span></h2><div><canvas id="kugel" width="500" height="500"></canvas></div></section>
 <section class="f" id="holo" style="left:60px;top:90px"><h2>WÄCHTER<span>✕</span></h2><div><canvas id="bot" width="500" height="600"></canvas></div></section>
 <section class="f" id="kal" style="left:30px;top:130px"><h2>KALENDER<span>✕</span></h2><div id="termine"></div></section>
@@ -276,7 +276,7 @@ function kalender(){
 kalender();
 let audioCtx,quelle,sprachNr=0;
 function stille(){
-  sprachNr++;speechSynthesis.cancel();
+  sprachNr++;if(speechSynthesis.speaking||speechSynthesis.pending)speechSynthesis.cancel();
   if(quelle){quelle.onended=null;try{quelle.stop()}catch(e){}quelle=null}
   sprich=false;
 }
@@ -316,7 +316,7 @@ function geraeteStimme(text,nr){
   u.voice=ausgewaehlt||maennlicheNamen.map(n=>passende.find(x=>x.name.toLowerCase().includes(n.toLowerCase()))).find(Boolean)||passende[0]||v[0]||null;
   sprich=true;if(rec)rec.abort();
   u.onend=u.onerror=()=>fertig(nr);
-  speechSynthesis.speak(u);
+  speechSynthesis.resume();speechSynthesis.speak(u);
 }
 const sprachOptionen=[["Deutsch","de-DE"],["English (US)","en-US"],["English (UK)","en-GB"],["Español","es-ES"],["Español (Latinoamérica)","es-MX"],["Français","fr-FR"],["Italiano","it-IT"],["Português (Brasil)","pt-BR"],["Português","pt-PT"],["Русский","ru-RU"],["日本語","ja-JP"],["中文（简体）","zh-CN"],["中文（繁體）","zh-TW"],["한국어","ko-KR"],["العربية","ar-SA"],["हिन्दी","hi-IN"],["Nederlands","nl-NL"],["Polski","pl-PL"],["Türkçe","tr-TR"],["Svenska","sv-SE"],["Dansk","da-DK"],["Norsk","nb-NO"],["Suomi","fi-FI"],["Čeština","cs-CZ"],["Ελληνικά","el-GR"],["עברית","he-IL"],["Bahasa Indonesia","id-ID"],["ไทย","th-TH"],["Tiếng Việt","vi-VN"],["Українська","uk-UA"]];
 function aktuelleSprache(){return $("sprache").value==="auto"?(navigator.languages?.[0]||navigator.language||"de-DE"):$("sprache").value}
@@ -502,7 +502,8 @@ async function befehl(q){
 }
 function wecke(){
   const A=window.AudioContext||window.webkitAudioContext;
-  if(A){audioCtx=audioCtx||new A();audioCtx.resume()}
+  let key="";try{key=localStorage.jkey||""}catch(e){}
+  if(A&&$("stimme").value.startsWith("gemini:")&&anbieter(key)==="Gemini"){audioCtx=audioCtx||new A();audioCtx.resume()}
   speechSynthesis.speak(new SpeechSynthesisUtterance(""));
 }
 function hoere(dauer){
