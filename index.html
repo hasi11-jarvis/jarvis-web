@@ -196,7 +196,7 @@ button:active{background:#46e0d0;color:#02090e}
 #aktion a{padding:16px 22px;background:#46e0d0;color:#02090e;font-weight:700;text-decoration:none;border-radius:4px}
 #aktion button{padding:14px}
 </style></head><body>
-<div id="topbar" aria-label="Jarvis-Version, Datum und Uhrzeit"><span>JARVIS</span><span class="version">v1.7.1</span><span class="clock" id="clock"></span></div>
+<div id="topbar" aria-label="Jarvis-Version, Datum und Uhrzeit"><span>JARVIS</span><span class="version">v1.8.0</span><span class="clock" id="clock"></span></div>
 <section class="f" id="jarvis" style="left:10px;top:clamp(14px,calc(50vh - 240px),38vh);display:block"><h2>JARVIS<span>✕</span></h2><div><canvas id="kugel" width="500" height="500"></canvas></div></section>
 <section class="f" id="holo" style="left:60px;top:90px"><h2>WÄCHTER<span>✕</span></h2><div><canvas id="bot" width="500" height="600"></canvas></div></section>
 <section class="f" id="kal" style="left:30px;top:130px"><h2>KALENDER<span>✕</span></h2><div id="termine"></div></section>
@@ -378,6 +378,22 @@ function speichereKontakt(name,nummer){
 zeigeKontakte();
 $("ksave").onclick=()=>{const t=speichereKontakt($("kname").value,$("knummer").value);if(t.includes("ist gespeichert")){$("kname").value="";$("knummer").value=""}sage(t)};
 const hoeflich=t=>t.replace(/^(hey |hallo |ok |okay )?jarvis[,:]? */i,"").replace(/(^|\s)(bitte|mal|doch|jetzt|für mich|mir)(?=\s|$)/gi,"").replace(/^(kannst|könntest) du /i,"").replace(/\s+/g," ").trim();
+function whatsapp(roh){
+  const q=roh.trim().replace(/^(hey |hallo |ok |okay )?jarvis[,:]? */i,"").replace(/^(bitte |kannst du )+/i,"");
+  const m=q.match(/^(?:schreib|schreibe|sende|send|schick|schicke)\s+(.+)$/i);
+  if(!m||!/whats ?app/i.test(m[1]))return false;
+  dialogEintrag("SIR",q);$("aktion").style.display="none";
+  const rest=m[1].replace(/(?:(?:auf|über|per|bei|in|via) )?(?:eine )?whats ?app(?:[- ]?nachricht)?/i," ").replace(/\s+/g," ").trim()
+    .replace(/^(?:(?:bitte|mal|eine nachricht|an|die|den|der|meine|meinen|meiner) )+/i,"");
+  const c=[...kontakte].sort((a,b)=>b.name.length-a.name.length).find(x=>{
+    const n=schluesselName(x.name),r=rest.toLowerCase();return r.startsWith(n)&&!/[a-zäöüß0-9]/.test(r[n.length]||"")});
+  if(!c){zeige("ein");sage("Diesen Kontakt finde ich nicht, Sir. Bitte unter Kontakte speichern.");return true}
+  const text=rest.slice(schluesselName(c.name).length).replace(/^[\s:,]*(?:(?:mit dem text|und schreib|schreib)[\s:,]+)?/i,"").trim();
+  let nummer=c.nummer.replace(/[^+\d]/g,"");
+  nummer=nummer.startsWith("+")?nummer.slice(1):nummer.startsWith("00")?nummer.slice(2):nummer.startsWith("0")?"49"+nummer.slice(1):nummer;
+  aktion("💬 WhatsApp an "+c.name+(text?": „"+text+"“":""),"https://wa.me/"+nummer+(text?"?text="+encodeURIComponent(text):""));
+  sage("Tippen Sie auf den Knopf und dann in WhatsApp auf Senden, Sir.");return true;
+}
 function lokal(q){
   const k=q.toLowerCase();let m;
   m=q.match(/^speichere? (?:den |die )?(?:kontakt )?(.+?) (?:mit (?:der )?(?:telefon|handy)?nummer|(?:telefon|handy)?nummer) ([+\d][\d\s\/()-]+)$/i);
@@ -453,6 +469,7 @@ async function frage(verlauf){
   try{return JSON.parse(t.slice(t.indexOf("{"),t.lastIndexOf("}")+1))}catch(e){return{antwort:t}}
 }
 async function befehl(q){
+  if(whatsapp(q))return;
   q=hoeflich(q.trim().replace(/[.!?]+$/,""));if(!q)return;
   $("aktion").style.display="none";
   const k=q.toLowerCase();
