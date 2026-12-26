@@ -196,7 +196,7 @@ button:active{background:#46e0d0;color:#02090e}
 #aktion a{padding:16px 22px;background:#46e0d0;color:#02090e;font-weight:700;text-decoration:none;border-radius:4px}
 #aktion button{padding:14px}
 </style></head><body>
-<div id="topbar" aria-label="Jarvis-Version, Datum und Uhrzeit"><span>JARVIS</span><span class="version">v1.8.0</span><span class="clock" id="clock"></span></div>
+<div id="topbar" aria-label="Jarvis-Version, Datum und Uhrzeit"><span>JARVIS</span><span class="version">v1.9.0</span><span class="clock" id="clock"></span></div>
 <section class="f" id="jarvis" style="left:10px;top:clamp(14px,calc(50vh - 240px),38vh);display:block"><h2>JARVIS<span>✕</span></h2><div><canvas id="kugel" width="500" height="500"></canvas></div></section>
 <section class="f" id="holo" style="left:60px;top:90px"><h2>WÄCHTER<span>✕</span></h2><div><canvas id="bot" width="500" height="600"></canvas></div></section>
 <section class="f" id="kal" style="left:30px;top:130px"><h2>KALENDER<span>✕</span></h2><div id="termine"></div></section>
@@ -212,6 +212,10 @@ button:active{background:#46e0d0;color:#02090e}
 <p>Stimme: <select id="stimme"></select></p>
 <p><button id="hand">Handsteuerung starten</button></p>
 <label><input type="checkbox" id="wake"> Dauerhaft auf „Hey Jarvis“ hören</label>
+<p>ElevenLabs-Stimme</p>
+<input id="ekey" type="password" placeholder="ElevenLabs-Schlüssel" autocomplete="off" style="width:90%">
+<input id="evoice" placeholder="Voice-ID" autocomplete="off" autocapitalize="off" style="width:90%;margin-top:6px">
+<p><button id="esave">Stimme speichern und testen</button></p>
 <p>Kontakte</p>
 <input id="kname" placeholder="Name" style="width:90%">
 <input id="knummer" type="tel" placeholder="Telefonnummer" style="width:90%;margin-top:6px">
@@ -286,8 +290,25 @@ function sage(text){
   dialogEintrag("JARVIS",text);
   const wahl=$("stimme").value||"";
   let key="";try{key=localStorage.jkey||""}catch(e){}
+  const el=elevenDaten();
+  if(wahl==="eleven"&&el.key&&el.voice&&audioCtx)return elevenStimme(text,el,sprachNr);
   if(wahl.startsWith("gemini:")&&key&&!/^(sk-|gsk_)/.test(key)&&!istMistral(key)&&audioCtx)return geminiStimme(text,wahl.slice(7),key,sprachNr);
   geraeteStimme(text,sprachNr);
+}
+function elevenDaten(){try{return{key:localStorage.ekey||"",voice:localStorage.evoice||""}}catch(e){return{key:"",voice:""}}}
+async function elevenStimme(text,el,nr){
+  sprich=true;if(rec)rec.abort();
+  try{
+    const a=await fetch("https://api.elevenlabs.io/v1/text-to-speech/"+encodeURIComponent(el.voice),{method:"POST",signal:AbortSignal.timeout(20000),headers:{"xi-api-key":el.key,"Content-Type":"application/json"},body:JSON.stringify({text,model_id:"eleven_flash_v2_5"})});
+    if(!a.ok){let h="";try{const j=await a.json();h=j.detail?.message||j.detail?.status||""}catch(e){}throw Error("Fehler "+a.status+" "+h)}
+    const puffer=await audioCtx.decodeAudioData(await a.arrayBuffer());
+    if(nr!==sprachNr)return;
+    await audioCtx.resume();
+    quelle=audioCtx.createBufferSource();quelle.buffer=puffer;quelle.connect(audioCtx.destination);quelle.onended=()=>fertig(nr);quelle.start();
+  }catch(e){
+    if(nr!==sprachNr)return;
+    dialogEintrag("HINWEIS","ElevenLabs: "+e.message);geraeteStimme(text,nr);
+  }
 }
 async function geminiStimme(text,stimme,key,nr){
   sprich=true;if(rec)rec.abort();
@@ -328,7 +349,7 @@ function richteSprachenEin(){
 function stimmen(){
   const s=$("stimme"),voices=speechSynthesis.getVoices();let alt="";try{alt=localStorage.stimme||""}catch(e){}
   const options=voices.map(v=>new Option(`${v.name} (${v.lang})`,`${v.name}|${v.lang}`));
-  s.replaceChildren(new Option("Automatisch – tiefe Stimme",""),new Option("Jarvis – sehr tief, rau (Gemini)","gemini:Algenib"),new Option("Jarvis – tief, ruhig (Gemini)","gemini:Charon"),...options);
+  s.replaceChildren(new Option("Automatisch – tiefe Stimme",""),new Option("ElevenLabs – eigene Stimme","eleven"),new Option("Jarvis – sehr tief, rau (Gemini)","gemini:Algenib"),new Option("Jarvis – tief, ruhig (Gemini)","gemini:Charon"),...options);
   if([...s.options].some(o=>o.value===alt))s.value=alt;
   else{const old=voices.find(v=>v.name===alt);if(old)s.value=`${old.name}|${old.lang}`}
 }
@@ -376,6 +397,15 @@ function speichereKontakt(name,nummer){
   return sichereKontakte()?name+" ist gespeichert, Sir.":"Der Kontakt konnte nicht dauerhaft gespeichert werden, Sir.";
 }
 zeigeKontakte();
+$("esave").onclick=()=>{
+  const k=$("ekey").value.replace(/\s/g,""),v=$("evoice").value.replace(/\s/g,"");
+  try{if(k)localStorage.ekey=k;if(v)localStorage.evoice=v}catch(e){}
+  const el=elevenDaten();
+  if(!el.key||!el.voice)return sage("Bitte Schlüssel und Voice-ID eintragen, Sir.");
+  $("ekey").value="";$("evoice").value="";
+  $("stimme").value="eleven";try{localStorage.stimme="eleven"}catch(e){}
+  wecke();sage("Guten Tag, Sir. Dies ist meine neue Stimme.");
+};
 $("ksave").onclick=()=>{const t=speichereKontakt($("kname").value,$("knummer").value);if(t.includes("ist gespeichert")){$("kname").value="";$("knummer").value=""}sage(t)};
 const hoeflich=t=>t.replace(/^(hey |hallo |ok |okay )?jarvis[,:]? */i,"").replace(/(^|\s)(bitte|mal|doch|jetzt|für mich|mir)(?=\s|$)/gi,"").replace(/^(kannst|könntest) du /i,"").replace(/\s+/g," ").trim();
 function whatsapp(roh){
@@ -520,7 +550,7 @@ async function befehl(q){
 function wecke(){
   const A=window.AudioContext||window.webkitAudioContext;
   let key="";try{key=localStorage.jkey||""}catch(e){}
-  if(A&&$("stimme").value.startsWith("gemini:")&&anbieter(key)==="Gemini"){audioCtx=audioCtx||new A();audioCtx.resume()}
+  if(A&&($("stimme").value==="eleven"||($("stimme").value.startsWith("gemini:")&&anbieter(key)==="Gemini"))){audioCtx=audioCtx||new A();audioCtx.resume()}
   speechSynthesis.speak(new SpeechSynthesisUtterance(""));
 }
 function hoere(dauer){
